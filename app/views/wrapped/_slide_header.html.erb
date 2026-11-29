@@ -1,0 +1,7 @@
+<header class="wrapped-page__section-header">
+  <p class="wrapped-page__kicker"><%= format("%02d / %s", number, label) %></p>
+  <h2 class="wrapped-page__section-title" id="<%= id %>"><%= title %></h2>
+  <% if local_assigns[:intro].present? %>
+    <p class="wrapped-page__section-intro"><%= intro %></p>
+  <% end %>
+</header>

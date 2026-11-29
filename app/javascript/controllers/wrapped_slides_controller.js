@@ -79,8 +79,14 @@ export default class extends Controller {
       dot.setAttribute("aria-current", active ? "step" : "false");
     });
 
-    this.updateButton(this.previousTargetIfPresent, nextIndex === 0);
-    this.updateButton(this.nextTargetIfPresent, nextIndex === lastIndex);
+    this.updateButton(
+      this.hasPreviousTarget ? this.previousTarget : null,
+      nextIndex === 0,
+    );
+    this.updateButton(
+      this.hasNextTarget ? this.nextTarget : null,
+      nextIndex === lastIndex,
+    );
 
     const activeSlide = this.slideTargets[nextIndex];
     activeSlide.scrollTop = 0;
@@ -98,14 +104,6 @@ export default class extends Controller {
     if (!button) return;
     button.disabled = disabled;
     button.classList.toggle("action-btn--disabled", disabled);
-  }
-
-  get previousTargetIfPresent() {
-    return this.hasPreviousTarget ? this.previousTarget : null;
-  }
-
-  get nextTargetIfPresent() {
-    return this.hasNextTarget ? this.nextTarget : null;
   }
 
   onKeydown(event) {

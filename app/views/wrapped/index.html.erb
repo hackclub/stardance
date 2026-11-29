@@ -56,11 +56,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-earned" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Earned", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-earned">Every bit of stardust you earned</h2>
-            <p class="wrapped-page__section-intro">Every earned payout, grouped by where it came from.</p>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Earned", id: "wrapped-earned", title: "Every bit of stardust you earned", intro: "Every earned payout, grouped by where it came from." %>
 
           <% if @wrapped.categories.any? %>
             <% largest_category = @wrapped.categories.first[:amount].to_f %>
@@ -71,9 +67,11 @@
                     <span class="wrapped-page__category-dot wrapped-page__category-dot--<%= category[:key] %>" aria-hidden="true"></span>
                     <%= category[:label] %>
                   </span>
-                  <span class="wrapped-page__breakdown-bar" aria-hidden="true">
-                    <span class="wrapped-page__breakdown-fill" style="width: <%= largest_category.positive? ? (category[:amount].to_f / largest_category * 100).round : 0 %>%"></span>
-                  </span>
+                  <%= render "shared/progress_bar",
+                             value: category[:amount],
+                             max: [ largest_category, 1 ].max,
+                             label: category[:label],
+                             class_name: "wrapped-page__breakdown-bar" %>
                   <span class="wrapped-page__breakdown-amount">+<%= number_with_delimiter(category[:amount]) %></span>
                 </li>
               <% end %>
@@ -96,10 +94,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-spent" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Spent", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-spent">The stardust you put back in</h2>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Spent", id: "wrapped-spent", title: "The stardust you put back in" %>
 
           <div class="wrapped-page__highlight">
             <p class="wrapped-page__highlight-label">Total stardust spent</p>
@@ -125,11 +120,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-biggest-purchase" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Biggest purchase", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-biggest-purchase">Your biggest stardust drop</h2>
-              <p class="wrapped-page__section-intro">The single shop order that cost you the most.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Biggest purchase", id: "wrapped-biggest-purchase", title: "Your biggest stardust drop", intro: "The single shop order that cost you the most." %>
 
             <div class="wrapped-page__highlight">
               <p class="wrapped-page__highlight-label"><%= purchase[:name] %></p>
@@ -159,10 +150,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-devlogs" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Devlogs", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-devlogs">You showed up and built</h2>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Devlogs", id: "wrapped-devlogs", title: "You showed up and built" %>
 
           <div class="wrapped-page__highlight">
             <p class="wrapped-page__highlight-label">Devlogs written</p>
@@ -185,10 +173,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-devlog-breakdown" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Devlog breakdown", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-devlog-breakdown">Where those devlogs went</h2>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Devlog breakdown", id: "wrapped-devlog-breakdown", title: "Where those devlogs went" %>
 
           <% if @wrapped.devlog_projects.any? %>
             <div class="wrapped-page__table-wrap">
@@ -221,11 +206,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-most-time" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Most time", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-most-time">The project you lived in</h2>
-              <p class="wrapped-page__section-intro">Your most time spent devlogging one project.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Most time", id: "wrapped-most-time", title: "The project you lived in", intro: "Your most time spent devlogging one project." %>
 
             <div class="wrapped-page__highlight">
               <p class="wrapped-page__highlight-label">Most devlog time</p>
@@ -249,11 +230,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-streaks" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Streaks", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-streaks">Your streak, one square at a time</h2>
-            <p class="wrapped-page__section-intro">Daily coding activity and your Sticky Streak journey through the program.</p>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Streaks", id: "wrapped-streaks", title: "Your streak, one square at a time", intro: "Daily coding activity and your Sticky Streak journey through the program." %>
 
           <% streak = @wrapped.streak %>
           <% activity = @wrapped.activity_graph %>
@@ -319,11 +296,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-leaderboard" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Leaderboard", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-leaderboard">Your place among the stars</h2>
-            <p class="wrapped-page__section-intro">The all-time stardust-earned leaderboard.</p>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Leaderboard", id: "wrapped-leaderboard", title: "Your place among the stars", intro: "The all-time stardust-earned leaderboard." %>
 
           <% leaderboard = @wrapped.leaderboard %>
           <div class="wrapped-page__leaderboard">
@@ -397,11 +370,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-superstars" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Super Stars", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-superstars">Your Super Stars</h2>
-              <p class="wrapped-page__section-intro">Projects that caught the team's eye in a very good way.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Super Stars", id: "wrapped-superstars", title: "Your Super Stars", intro: "Projects that caught the team's eye in a very good way." %>
 
             <ul class="wrapped-page__collection-list">
               <% @wrapped.superstars.each do |project| %>
@@ -419,11 +388,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-best-ship" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Best ship", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-best-ship">Your best ship</h2>
-              <p class="wrapped-page__section-intro">Your top project by ship payouts and virality.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Best ship", id: "wrapped-best-ship", title: "Your best ship", intro: "Your top project by ship payouts and virality." %>
 
             <div class="wrapped-page__best-ship">
               <div class="wrapped-page__best-ship-hero">
@@ -462,11 +427,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-efficiency" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Stardust per hour", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-efficiency">Your most efficient ship</h2>
-              <p class="wrapped-page__section-intro">The project that turned devlog time into the most stardust per hour.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Stardust per hour", id: "wrapped-efficiency", title: "Your most efficient ship", intro: "The project that turned devlog time into the most stardust per hour." %>
 
             <div class="wrapped-page__highlight">
               <p class="wrapped-page__highlight-label"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %></p>
@@ -494,11 +455,7 @@
         <% slide_number += 1 %>
         <section class="wrapped-page__slide" aria-labelledby="wrapped-virality" data-wrapped-slides-target="slide" hidden aria-hidden="true">
           <div class="wrapped-page__slide-content">
-            <header class="wrapped-page__section-header">
-              <p class="wrapped-page__kicker"><%= format("%02d / Virality", slide_number - 1) %></p>
-              <h2 class="wrapped-page__section-title" id="wrapped-virality">Virality wins</h2>
-              <p class="wrapped-page__section-intro">Projects that caught fire beyond the ship payout.</p>
-            </header>
+            <%= render "wrapped/slide_header", number: slide_number - 1, label: "Virality", id: "wrapped-virality", title: "Virality wins", intro: "Projects that caught fire beyond the ship payout." %>
 
             <div class="wrapped-page__virality-grid">
               <% @wrapped.virality_projects.each do |project| %>
@@ -518,10 +475,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-votes" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Votes", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-votes">You rated the community</h2>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Votes", id: "wrapped-votes", title: "You rated the community" %>
 
           <div class="wrapped-page__highlight">
             <p class="wrapped-page__highlight-label">Ratings cast</p>
@@ -538,10 +492,7 @@
       <% slide_number += 1 %>
       <section class="wrapped-page__slide" aria-labelledby="wrapped-reports" data-wrapped-slides-target="slide" hidden aria-hidden="true">
         <div class="wrapped-page__slide-content">
-          <header class="wrapped-page__section-header">
-            <p class="wrapped-page__kicker"><%= format("%02d / Reports", slide_number - 1) %></p>
-            <h2 class="wrapped-page__section-title" id="wrapped-reports">You helped keep things safe</h2>
-          </header>
+          <%= render "wrapped/slide_header", number: slide_number - 1, label: "Reports", id: "wrapped-reports", title: "You helped keep things safe" %>
 
           <div class="wrapped-page__highlight">
             <p class="wrapped-page__highlight-label">Reports filed</p>
@@ -647,12 +598,17 @@
               <p class="wrapped-page__kicker"><%= format("%02d / The finale", slide_number - 1) %></p>
               <h2 class="wrapped-page__section-title" id="wrapped-bento">Your Stardance, in one glance</h2>
             </div>
-            <button type="button"
-                    class="wrapped-page__download-btn"
-                    data-wrapped-slides-target="downloadButton"
-                    data-action="click->wrapped-slides#downloadBento">
-              Download bento
-            </button>
+            <%= render ActionButtonComponent.new(
+                  text: "Download bento",
+                  variant: :primary,
+                  size: :small,
+                  surface: :dark,
+                  type: :button,
+                  data: {
+                    wrapped_slides_target: "downloadButton",
+                    action: "click->wrapped-slides#downloadBento"
+                  }
+                ) %>
           </header>
 
           <ul class="wrapped-page__bento" data-wrapped-slides-target="bento">
