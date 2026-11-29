@@ -529,6 +529,9 @@ application.register("word-cycle", WordCycleController);
 import WorkshopCountdownController from "./workshop_countdown_controller";
 application.register("workshop-countdown", WorkshopCountdownController);
 
+import WrappedSlidesController from "./wrapped_slides_controller";
+application.register("wrapped-slides", WrappedSlidesController);
+
 import MihiModeController from "./mihi_mode_controller";
 application.register("mihi-mode", MihiModeController);
 
