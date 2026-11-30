@@ -1,3 +1,12 @@
+// Shared card chrome for the deck's many panels and cards: a 2px border, the
+// canonical radius, and a dark surface. Callers pass colours when a variant
+// needs a highlighted border.
+@mixin wrapped-card($border: var(--color-set-2-fg-secondary), $background: var(--color-set-1-bg)) {
+  border: 2px solid $border;
+  border-radius: var(--profile-radius);
+  background: $background;
+}
+
 .wrapped-page {
   margin: var(--space-xl) auto;
   max-width: 1100px;
@@ -267,9 +276,7 @@
   margin: 0;
   padding: var(--space-l);
   list-style: none;
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
 }
 
 .wrapped-page__breakdown-row {
@@ -440,19 +447,15 @@
   }
 }
 
-.wrapped-page__best-ship-stat,
 .wrapped-page__highlight-stat {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-xs);
   padding: var(--space-l);
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
 }
 
-.wrapped-page__best-ship-stat-label,
 .wrapped-page__virality-card-label,
 .wrapped-page__highlight-stat-label {
   color: var(--color-brand-off-white);
@@ -464,13 +467,6 @@
 
 .wrapped-page__virality-card-label {
   margin: 0;
-}
-
-.wrapped-page__best-ship-stat-value {
-  font-size: clamp(1.8rem, 3vw, 3rem);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--color-brand-cream);
 }
 
 .wrapped-page__virality-grid {
@@ -490,9 +486,7 @@
   justify-content: center;
   gap: var(--space-s);
   padding: var(--space-l);
-  border: 2px solid var(--color-brand-mint);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card(var(--color-brand-mint));
 }
 
 .wrapped-page__virality-card-value {
@@ -517,9 +511,7 @@
   width: 100%;
   max-width: 100%;
   overflow: auto;
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
 }
 
 .wrapped-page__table {
@@ -703,9 +695,7 @@
   flex-direction: column;
   gap: var(--space-m);
   padding: var(--space-l);
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
 }
 
 .wrapped-page__activity-header {
@@ -803,9 +793,7 @@
   flex-direction: column;
   gap: var(--space-s);
   padding: var(--space-xl);
-  border: 2px solid var(--color-brand-lilac);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card(var(--color-brand-lilac));
 
   .wrapped-page__verdict {
     font-size: clamp(2.5rem, 6vw, 5rem);
@@ -834,9 +822,7 @@
   justify-content: center;
   gap: var(--space-m);
   padding: var(--space-xl);
-  border: 2px solid var(--color-brand-lilac);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card(var(--color-brand-lilac));
 }
 
 .wrapped-page__leaderboard-rank {
@@ -871,9 +857,7 @@
   align-items: center;
   gap: var(--space-m);
   padding: var(--space-l);
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
 }
 
 .wrapped-page__podium-rank {
@@ -920,9 +904,7 @@
   justify-content: center;
   gap: var(--space-s);
   padding: var(--space-l);
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-1-bg);
+  @include wrapped-card;
   overflow-wrap: anywhere;
 }
 
@@ -975,9 +957,7 @@
   gap: var(--space-xxs);
   min-height: 0;
   padding: var(--space-s);
-  border: 2px solid var(--color-set-2-fg-secondary);
-  border-radius: var(--profile-radius);
-  background: var(--color-set-2-bg);
+  @include wrapped-card($background: var(--color-set-2-bg));
 
   &:nth-child(3n + 2) {
     background: var(--color-set-4-bg);

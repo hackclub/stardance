@@ -1,5 +1,5 @@
 <%
-  number = @wrapped.slide_labels.index(local_assigns.fetch(:label)) + 1
+  number = @wrapped.slide_number(local_assigns.fetch(:label))
   variant = local_assigns[:variant]
   slide_classes = class_names("wrapped-page__slide", "wrapped-page__slide--#{variant}" => variant)
   content_classes = class_names("wrapped-page__slide-content", "wrapped-page__slide-content--intro" => variant == "intro")

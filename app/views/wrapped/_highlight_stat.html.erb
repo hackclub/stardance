@@ -1,0 +1,8 @@
+<%
+  value = local_assigns.fetch(:value)
+  small = local_assigns[:small]
+%>
+<div class="wrapped-page__highlight-stat">
+  <span class="wrapped-page__highlight-stat-label"><%= label %></span>
+  <span class="<%= class_names("wrapped-page__highlight-stat-value", "wrapped-page__highlight-stat-value--small" => small) %>"><%= value %></span>
+</div>

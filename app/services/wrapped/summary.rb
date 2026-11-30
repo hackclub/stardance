@@ -77,6 +77,14 @@ class Wrapped::Summary
     end
   end
 
+  # 1-based deck position of a slide, used by the slide/slide-header partials
+  # to number themselves. Looked up from a hash so 18 slides don't rescan the
+  # labels array twice apiece.
+  def slide_number(label)
+    @slide_numbers ||= slide_labels.each_with_index.to_h
+    @slide_numbers.fetch(label) + 1
+  end
+
   def devlog_projects
     @devlog_projects ||= begin
       titles = project_records.to_h { |project| [ project[:id], project[:title] ] }

@@ -81,14 +81,8 @@
           </p>
           <p class="wrapped-page__highlight-note">Shop orders and other stardust deductions, all together.</p>
           <div class="wrapped-page__highlight-stats">
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Shop spending</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(@wrapped.orders_spent) %></span>
-            </div>
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Orders placed</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(@wrapped.orders_count) %></span>
-            </div>
+            <%= render "wrapped/highlight_stat", label: "Shop spending", value: number_with_delimiter(@wrapped.orders_spent) %>
+            <%= render "wrapped/highlight_stat", label: "Orders placed", value: number_with_delimiter(@wrapped.orders_count) %>
           </div>
         </div>
       <% end %>
@@ -104,18 +98,9 @@
             </p>
             <p class="wrapped-page__highlight-note">One memorable treat, funded with your hard-earned stardust.</p>
             <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--three">
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Quantity</span>
-                <span class="wrapped-page__highlight-stat-value"><%= purchase[:quantity] %></span>
-              </div>
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Status</span>
-                <span class="wrapped-page__highlight-stat-value wrapped-page__highlight-stat-value--small"><%= purchase[:status] %></span>
-              </div>
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Ordered</span>
-                <span class="wrapped-page__highlight-stat-value wrapped-page__highlight-stat-value--small"><%= purchase[:date]&.strftime("%b %d, %Y") %></span>
-              </div>
+              <%= render "wrapped/highlight_stat", label: "Quantity", value: purchase[:quantity] %>
+              <%= render "wrapped/highlight_stat", label: "Status", value: purchase[:status], small: true %>
+              <%= render "wrapped/highlight_stat", label: "Ordered", value: purchase[:date]&.strftime("%b %d, %Y"), small: true %>
             </div>
           </div>
         <% end %>
@@ -129,14 +114,8 @@
           <p class="wrapped-page__highlight-value"><%= number_with_delimiter(@wrapped.total_devlogs) %></p>
           <p class="wrapped-page__highlight-note">Every update you personally posted to document the journey.</p>
           <div class="wrapped-page__highlight-stats">
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Devlog hours</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_precision(@wrapped.total_devlog_hours, precision: 1) %></span>
-            </div>
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Projects documented</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(@wrapped.devlog_projects.size) %></span>
-            </div>
+            <%= render "wrapped/highlight_stat", label: "Devlog hours", value: number_with_precision(@wrapped.total_devlog_hours, precision: 1) %>
+            <%= render "wrapped/highlight_stat", label: "Projects documented", value: number_with_delimiter(@wrapped.devlog_projects.size) %>
           </div>
         </div>
       <% end %>
@@ -179,14 +158,8 @@
             <h3 class="wrapped-page__highlight-title"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %></h3>
             <p class="wrapped-page__highlight-value wrapped-page__highlight-value--blue"><%= number_with_precision(project[:hours], precision: 1) %><span class="wrapped-page__highlight-unit">hours</span></p>
             <div class="wrapped-page__highlight-stats">
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Devlogs on this project</span>
-                <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(project[:count]) %></span>
-              </div>
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Share of your devlog time</span>
-                <span class="wrapped-page__highlight-stat-value"><%= number_to_percentage(project[:hours].to_f / @wrapped.total_devlog_hours * 100, precision: 0) %></span>
-              </div>
+              <%= render "wrapped/highlight_stat", label: "Devlogs on this project", value: number_with_delimiter(project[:count]) %>
+              <%= render "wrapped/highlight_stat", label: "Share of your devlog time", value: number_to_percentage(project[:hours].to_f / @wrapped.total_devlog_hours * 100, precision: 0) %>
             </div>
           </div>
         <% end %>
@@ -198,22 +171,10 @@
         <% streak = @wrapped.streak %>
         <div class="wrapped-page__streak-layout">
           <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--four">
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Current streak</span>
-              <span class="wrapped-page__highlight-stat-value"><%= pluralize(number_with_delimiter(streak[:current]), "day") %></span>
-            </div>
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Longest streak</span>
-              <span class="wrapped-page__highlight-stat-value"><%= pluralize(number_with_delimiter(streak[:longest]), "day") %></span>
-            </div>
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Sticky Streak days</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(streak[:sticky_days]) %></span>
-            </div>
-            <div class="wrapped-page__highlight-stat">
-              <span class="wrapped-page__highlight-stat-label">Stickers claimed</span>
-              <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(streak[:claimed_stickers]) %></span>
-            </div>
+            <%= render "wrapped/highlight_stat", label: "Current streak", value: pluralize(number_with_delimiter(streak[:current]), "day") %>
+            <%= render "wrapped/highlight_stat", label: "Longest streak", value: pluralize(number_with_delimiter(streak[:longest]), "day") %>
+            <%= render "wrapped/highlight_stat", label: "Sticky Streak days", value: number_with_delimiter(streak[:sticky_days]) %>
+            <%= render "wrapped/highlight_stat", label: "Stickers claimed", value: number_with_delimiter(streak[:claimed_stickers]) %>
           </div>
 
           <div class="wrapped-page__activity-panel">
@@ -343,22 +304,10 @@
             </div>
 
             <div class="wrapped-page__best-ship-stats">
-              <div class="wrapped-page__best-ship-stat">
-                <span class="wrapped-page__best-ship-stat-label">Ship stardust</span>
-                <span class="wrapped-page__best-ship-stat-value"><%= number_with_delimiter(best[:stardust]) %></span>
-              </div>
-              <div class="wrapped-page__best-ship-stat">
-                <span class="wrapped-page__best-ship-stat-label">Virality</span>
-                <span class="wrapped-page__best-ship-stat-value"><%= number_with_delimiter(best[:virality]) %></span>
-              </div>
-              <div class="wrapped-page__best-ship-stat">
-                <span class="wrapped-page__best-ship-stat-label">Multiplier</span>
-                <span class="wrapped-page__best-ship-stat-value"><%= best[:multiplier] ? "#{number_with_precision(best[:multiplier], precision: 1)}×" : "—" %></span>
-              </div>
-              <div class="wrapped-page__best-ship-stat">
-                <span class="wrapped-page__best-ship-stat-label">Devlog hours</span>
-                <span class="wrapped-page__best-ship-stat-value"><%= number_with_precision(best[:hours], precision: 1) %></span>
-              </div>
+              <%= render "wrapped/highlight_stat", label: "Ship stardust", value: number_with_delimiter(best[:stardust]) %>
+              <%= render "wrapped/highlight_stat", label: "Virality", value: number_with_delimiter(best[:virality]) %>
+              <%= render "wrapped/highlight_stat", label: "Multiplier", value: best[:multiplier] ? "#{number_with_precision(best[:multiplier], precision: 1)}×" : "—" %>
+              <%= render "wrapped/highlight_stat", label: "Devlog hours", value: number_with_precision(best[:hours], precision: 1) %>
             </div>
           </div>
         <% end %>
@@ -372,18 +321,9 @@
             <p class="wrapped-page__highlight-label"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %></p>
             <p class="wrapped-page__highlight-value wrapped-page__highlight-value--mint"><%= number_with_precision(project[:stardust_per_hour], precision: 1) %><span class="wrapped-page__highlight-unit">stardust / hour</span></p>
             <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--three">
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Time in this ship</span>
-                <span class="wrapped-page__highlight-stat-value"><%= number_with_precision(project[:hours], precision: 1) %>h</span>
-              </div>
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Total stardust</span>
-                <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(project[:total_stardust]) %></span>
-              </div>
-              <div class="wrapped-page__highlight-stat">
-                <span class="wrapped-page__highlight-stat-label">Ship payout</span>
-                <span class="wrapped-page__highlight-stat-value"><%= number_with_delimiter(project[:stardust]) %></span>
-              </div>
+              <%= render "wrapped/highlight_stat", label: "Time in this ship", value: "#{number_with_precision(project[:hours], precision: 1)}h" %>
+              <%= render "wrapped/highlight_stat", label: "Total stardust", value: number_with_delimiter(project[:total_stardust]) %>
+              <%= render "wrapped/highlight_stat", label: "Ship payout", value: number_with_delimiter(project[:stardust]) %>
             </div>
           </div>
         <% end %>
