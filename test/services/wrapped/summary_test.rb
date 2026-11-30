@@ -45,22 +45,28 @@ class Wrapped::SummaryTest < ActiveSupport::TestCase
     assert_equal [ project.title ], summary.superstars.map { |star| star[:title] }
   end
 
-  test "lists orders with their cost and status" do
+  test "lists counted orders with their cost and status" do
     @user.ledger_entries.create!(amount: 100, reason: "Test grant", ledgerable: @user)
     @user.update!(has_gotten_free_stickers: true)
     item = ShopItem.new(name: "Test sticker", description: "A test item", ticket_cost: 0,
                         type: "ShopItem::ThirdPartyPhysical", enabled: true)
     item.image.attach(io: StringIO.new(Base64.decode64(PIXEL)), filename: "px.png", content_type: "image/png")
     item.save!
-    ShopOrder.create!(
+    order_attributes = {
       user: @user,
       shop_item: item,
       quantity: 2,
       frozen_item_price: 10,
       frozen_modifiers_price: 5,
-      frozen_address: { "country" => "US" },
-      aasm_state: "pending"
-    )
+      frozen_address: { "country" => "US" }
+    }
+    fraud_project = Project.create!(title: "Fraud review")
+    ShopOrder.create!(**order_attributes, aasm_state: "pending")
+    rejected_order = ShopOrder.create!(**order_attributes, aasm_state: "rejected",
+                                       internal_rejection_reason: "Test rejection", fraud_related_project: fraud_project)
+    refunded_order = ShopOrder.create!(**order_attributes, aasm_state: "refunded")
+    # Both uncounted orders were refunded, so their charges net out in the ledger.
+    LedgerEntry.where(ledgerable: [ rejected_order, refunded_order ]).delete_all
 
     summary = Wrapped::Summary.new(@user)
 
@@ -150,7 +156,7 @@ class Wrapped::SummaryTest < ActiveSupport::TestCase
     assert_equal [ mission.name ], summary.missions
   end
 
-  test "caches compact stats while keeping project collections fresh" do
+  test "caches the whole payload while keeping project collections fresh" do
     @user.ledger_entries.create!(amount: 42, reason: "Cached grant", ledgerable: @user)
     cache = ActiveSupport::Cache::MemoryStore.new
 
@@ -158,15 +164,20 @@ class Wrapped::SummaryTest < ActiveSupport::TestCase
       assert_equal 42, Wrapped::Summary.new(@user).total_earned
 
       @user.ledger_entries.create!(amount: 8, reason: "Later grant", ledgerable: @user)
+      @user.streak_activities.create!(activity_date: Date.current, coded_seconds: 300)
       project = Project.create!(title: "Fresh Ship", ship_status: "approved", shipped_at: Time.current)
       Project::Membership.create!(project: project, user: @user, role: :owner)
 
       summary = Wrapped::Summary.new(@user)
       assert_equal 42, summary.total_earned
+      assert_equal 0, summary.orders_count
+      assert_equal 0, summary.activity_graph[:active_days]
       assert_includes summary.shipped_projects.map { |item| item[:title] }, "Fresh Ship"
 
       cache.clear
-      assert_equal 50, Wrapped::Summary.new(@user).total_earned
+      cleared = Wrapped::Summary.new(@user)
+      assert_equal 50, cleared.total_earned
+      assert_equal 1, cleared.activity_graph[:active_days]
     end
   end
 

@@ -18,10 +18,17 @@ export default class extends Controller {
     this.activeIndex = 0;
     this.touchStartX = null;
     this.autoAdvanceMs = 7000;
+    this.hovering = false;
+    this.focusWithin = false;
+    this.touchPaused = false;
 
     this.onKeydown = this.onKeydown.bind(this);
     this.onTouchStart = this.onTouchStart.bind(this);
     this.onTouchEnd = this.onTouchEnd.bind(this);
+    this.onPointerEnter = this.onPointerEnter.bind(this);
+    this.onPointerLeave = this.onPointerLeave.bind(this);
+    this.onFocusIn = this.onFocusIn.bind(this);
+    this.onFocusOut = this.onFocusOut.bind(this);
 
     document.addEventListener("keydown", this.onKeydown);
     this.element.addEventListener("touchstart", this.onTouchStart, {
@@ -30,9 +37,12 @@ export default class extends Controller {
     this.element.addEventListener("touchend", this.onTouchEnd, {
       passive: true,
     });
+    this.element.addEventListener("pointerenter", this.onPointerEnter);
+    this.element.addEventListener("pointerleave", this.onPointerLeave);
+    this.element.addEventListener("focusin", this.onFocusIn);
+    this.element.addEventListener("focusout", this.onFocusOut);
 
     this.show(0);
-    this.startAutoAdvance();
   }
 
   disconnect() {
@@ -40,6 +50,10 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.onKeydown);
     this.element.removeEventListener("touchstart", this.onTouchStart);
     this.element.removeEventListener("touchend", this.onTouchEnd);
+    this.element.removeEventListener("pointerenter", this.onPointerEnter);
+    this.element.removeEventListener("pointerleave", this.onPointerLeave);
+    this.element.removeEventListener("focusin", this.onFocusIn);
+    this.element.removeEventListener("focusout", this.onFocusOut);
   }
 
   previous() {
@@ -63,10 +77,7 @@ export default class extends Controller {
     this.activeIndex = nextIndex;
 
     this.slideTargets.forEach((slide, slideIndex) => {
-      const active = slideIndex === nextIndex;
-      slide.hidden = !active;
-      slide.toggleAttribute("inert", !active);
-      slide.setAttribute("aria-hidden", String(!active));
+      slide.hidden = slideIndex !== nextIndex;
     });
 
     if (this.hasCounterTarget) {
@@ -97,7 +108,7 @@ export default class extends Controller {
       heading?.focus({ preventScroll: true });
     }
 
-    this.startAutoAdvance();
+    this.updateAutoAdvance();
   }
 
   updateButton(button, disabled) {
@@ -127,6 +138,9 @@ export default class extends Controller {
   }
 
   onTouchStart(event) {
+    // Once someone touches the deck they're reading it at their own pace.
+    this.touchPaused = true;
+    this.stopAutoAdvance();
     if (event.target.closest(".wrapped-page__table-wrap")) {
       this.touchStartX = null;
       return;
@@ -146,13 +160,48 @@ export default class extends Controller {
     else this.previous();
   }
 
+  onPointerEnter(event) {
+    if (event.pointerType === "touch") return;
+    this.hovering = true;
+    this.stopAutoAdvance();
+  }
+
+  onPointerLeave(event) {
+    if (event.pointerType === "touch") return;
+    this.hovering = false;
+    this.updateAutoAdvance();
+  }
+
+  onFocusIn() {
+    this.focusWithin = true;
+    this.stopAutoAdvance();
+  }
+
+  onFocusOut(event) {
+    if (this.element.contains(event.relatedTarget)) return;
+    this.focusWithin = false;
+    this.updateAutoAdvance();
+  }
+
+  updateAutoAdvance() {
+    if (this.hovering || this.focusWithin || this.touchPaused) {
+      this.stopAutoAdvance();
+    } else {
+      this.startAutoAdvance();
+    }
+  }
+
   startAutoAdvance() {
     this.stopAutoAdvance();
+    if (this.hovering || this.focusWithin || this.touchPaused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (this.activeIndex >= this.slideTargets.length - 1) return;
 
     this.autoAdvanceTimer = window.setTimeout(() => {
-      if (this.activeIndex < this.slideTargets.length - 1) this.next();
+      if (this.activeIndex < this.slideTargets.length - 1) {
+        // No focus move: moving focus here would pause the timer every slide.
+        this.show(this.activeIndex + 1);
+      }
     }, this.autoAdvanceMs);
   }
 
@@ -169,38 +218,34 @@ export default class extends Controller {
     const button = this.hasDownloadButtonTarget
       ? this.downloadButtonTarget
       : null;
-    const originalText = button?.textContent;
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Preparing...";
-    }
+    const label = button?.querySelector(".action-btn__label");
+    const originalLabel = label?.textContent;
+    if (button) button.disabled = true;
+    if (label) label.textContent = "Preparing...";
 
     try {
       await this.renderBentoImage();
     } finally {
-      if (button) {
-        button.disabled = false;
-        button.textContent = originalText;
-      }
+      if (button) button.disabled = false;
+      if (label) label.textContent = originalLabel;
     }
   }
 
   async renderBentoImage() {
+    if (document.fonts) {
+      await document.fonts.load('700 18px "Exo 2"');
+      await document.fonts.load('500 18px "Exo 2"');
+    }
+
     const cells = Array.from(
       this.bentoTarget.querySelectorAll(".wrapped-page__bento-cell"),
     ).map((cell) => {
-      const valueNode = cell.querySelector("[data-wrapped-bento-value]");
+      const valueNode = cell.querySelector(".wrapped-page__bento-value");
       const labelNode = cell.querySelector(".wrapped-page__bento-label");
       const activity = cell.hasAttribute("data-wrapped-bento-activity");
       return {
-        label:
-          valueNode?.dataset.wrappedBentoLabel ||
-          labelNode?.textContent?.trim() ||
-          "",
-        value:
-          valueNode?.dataset.wrappedBentoValue ||
-          valueNode?.textContent?.trim() ||
-          "",
+        label: labelNode?.textContent?.trim() || "",
+        value: valueNode?.textContent?.trim() || "",
         feature: cell.classList.contains("wrapped-page__bento-cell--feature"),
         activity: activity,
         summary: activity ? cell.dataset.wrappedBentoSummary || "" : "",
@@ -214,7 +259,8 @@ export default class extends Controller {
     const cellWidth = (width - padding * 2 - gap * (cols - 1)) / cols;
     const smallHeight = 104;
     const headerHeight = 140;
-    const rows = 5;
+    const normalCount = cells.filter((cell) => !cell.activity).length;
+    const rows = Math.ceil((normalCount + 4) / cols);
     const gridHeight = rows * smallHeight + (rows - 1) * gap;
     const height = padding * 2 + headerHeight + gridHeight;
     const canvas = document.createElement("canvas");
@@ -222,7 +268,24 @@ export default class extends Controller {
     canvas.height = height;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#08061e";
+    const styles = getComputedStyle(document.documentElement);
+    const color = (name) => styles.getPropertyValue(name).trim();
+    const palette = {
+      bg: color("--color-set-1-bg"),
+      surface: color("--color-set-2-bg"),
+      surfaceAlt: color("--color-set-3-bg"),
+      muted: color("--color-set-2-fg-secondary"),
+      textMuted: color("--color-set-3-fg-secondary"),
+      offWhite: color("--color-brand-off-white"),
+      mint: color("--color-brand-mint"),
+      lilac: color("--color-brand-lilac"),
+      lilacSoft: color("--color-brand-lilac-soft"),
+      blue: color("--color-brand-blue"),
+      blueSoft: color("--color-brand-blue-soft"),
+      yellow: color("--color-brand-yellow"),
+    };
+
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
     const glow = ctx.createRadialGradient(
@@ -233,16 +296,16 @@ export default class extends Controller {
       0,
       420,
     );
-    glow.addColorStop(0, "rgba(235, 183, 255, 0.22)");
-    glow.addColorStop(1, "rgba(235, 183, 255, 0)");
+    glow.addColorStop(0, palette.lilacSoft);
+    glow.addColorStop(1, palette.bg);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = "#ebb7ff";
+    ctx.fillStyle = palette.lilac;
     ctx.font = '700 18px "Exo 2", sans-serif';
     ctx.fillText("STARDANCE WRAPPED", padding, padding + 16);
 
-    ctx.fillStyle = "#fffcf4";
+    ctx.fillStyle = palette.offWhite;
     ctx.font = '700 52px "Exo 2", sans-serif';
     ctx.fillText("Your Stardance, in one glance", padding, padding + 70);
 
@@ -250,7 +313,7 @@ export default class extends Controller {
       .querySelector(".wrapped-page__deck-name")
       ?.textContent?.trim();
     if (displayName) {
-      ctx.fillStyle = "#afb2c1";
+      ctx.fillStyle = palette.textMuted;
       ctx.font = '500 24px "Exo 2", sans-serif';
       ctx.fillText(displayName, padding, padding + 110);
     }
@@ -296,20 +359,25 @@ export default class extends Controller {
     positions.forEach((cell, index) => {
       if (!cell) return;
       if (cell.activity) {
-        this.drawActivityGraph(ctx, cell, cell.x, cell.y, cell.w, cell.h);
+        this.drawActivityGraph(
+          ctx,
+          cell,
+          cell.x,
+          cell.y,
+          cell.w,
+          cell.h,
+          palette,
+        );
         return;
       }
 
       const accent = cell.feature
-        ? "#81ffff"
+        ? palette.mint
         : index % 4 === 2
-          ? "#ebb7ff"
-          : "#83828d";
-      const fill = cell.feature
-        ? "#343651"
-        : index % 3 === 1
-          ? "#66625c"
-          : "#343651";
+          ? palette.lilac
+          : palette.muted;
+      const fill =
+        cell.feature || index % 3 === 1 ? palette.surfaceAlt : palette.surface;
       this.roundRect(ctx, cell.x, cell.y, cell.w, cell.h, 24);
       ctx.fillStyle = fill;
       ctx.fill();
@@ -317,7 +385,7 @@ export default class extends Controller {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = "#fffcf4";
+      ctx.fillStyle = palette.offWhite;
       ctx.font = '700 14px "Exo 2", sans-serif';
       ctx.fillText(cell.label.toUpperCase(), cell.x + 24, cell.y + 30);
 
@@ -339,15 +407,15 @@ export default class extends Controller {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  drawActivityGraph(ctx, activity, x, y, width, height) {
+  drawActivityGraph(ctx, activity, x, y, width, height, palette) {
     this.roundRect(ctx, x, y, width, height, 24);
-    ctx.fillStyle = "#343651";
+    ctx.fillStyle = palette.surface;
     ctx.fill();
-    ctx.strokeStyle = "#81ffff";
+    ctx.strokeStyle = palette.mint;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#fffcf4";
+    ctx.fillStyle = palette.offWhite;
     ctx.font = '700 16px "Exo 2", sans-serif';
     ctx.fillText(activity.label.toUpperCase(), x + 24, y + 36);
     ctx.font = '500 16px "Exo 2", sans-serif';
@@ -365,11 +433,11 @@ export default class extends Controller {
     const startX = x + (width - graphWidth) / 2;
     const startY = y + 82;
     const colors = [
-      "#08061e",
-      "rgba(149, 219, 255, 0.18)",
-      "#95dbff",
-      "#81ffff",
-      "#ffe564",
+      palette.bg,
+      palette.blueSoft,
+      palette.blue,
+      palette.mint,
+      palette.yellow,
     ];
 
     days.forEach((day, index) => {
@@ -381,7 +449,7 @@ export default class extends Controller {
       ctx.fillStyle = colors[day.level] || colors[0];
       ctx.fill();
       if (day.sticky) {
-        ctx.strokeStyle = "#ebb7ff";
+        ctx.strokeStyle = palette.lilac;
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }

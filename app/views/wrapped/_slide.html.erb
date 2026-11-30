@@ -1,0 +1,11 @@
+<%
+  number = @wrapped.slide_labels.index(local_assigns.fetch(:label)) + 1
+  variant = local_assigns[:variant]
+  slide_classes = class_names("wrapped-page__slide", "wrapped-page__slide--#{variant}" => variant)
+  content_classes = class_names("wrapped-page__slide-content", "wrapped-page__slide-content--intro" => variant == "intro")
+%>
+<section class="<%= slide_classes %>" aria-labelledby="<%= id %>" data-wrapped-slides-target="slide"<%= " hidden" unless number == 1 %>>
+  <div class="<%= content_classes %>">
+    <%= yield %>
+  </div>
+</section>
