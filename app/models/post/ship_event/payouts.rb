@@ -478,7 +478,7 @@ module Post::ShipEvent::Payouts
     end
 
     def payout_blessing_for_snapshot
-      payout_recipient.vote_verdict&.verdict || "neutral"
+      payout_recipient&.vote_verdict&.verdict || "neutral"
     end
 
     def apply_payout_blessing(amount, blessing = payout_blessing)

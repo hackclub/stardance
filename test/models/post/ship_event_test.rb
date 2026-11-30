@@ -252,6 +252,17 @@ class Post::ShipEventTest < ActiveSupport::TestCase
     assert_equal locked_payout, ship.reload.payout
   end
 
+  test "payout_preview flags a ship whose post has no user instead of crashing" do
+    ship = create_ship_event(hours: 2, vote_count: Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT)
+    ship.post.update_columns(user_id: nil)
+    ship.reload
+
+    preview = ship.payout_preview
+
+    assert_equal "neutral", preview[:blessing]
+    assert_includes preview[:blockers], "Missing recipient"
+  end
+
   test "payout curve ranges from 1 to 20 stardust per hour" do
     ship = create_ship_event(hours: 2, vote_count: Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT)
 
