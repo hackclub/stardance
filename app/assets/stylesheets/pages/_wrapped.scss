@@ -1,11 +1,97 @@
-// Shared card chrome for the deck's many panels and cards: a 2px border, the
-// canonical radius, and a dark surface. Callers pass colours when a variant
-// needs a highlighted border.
-@mixin wrapped-card($border: var(--color-set-2-fg-secondary), $background: var(--color-set-1-bg)) {
+@mixin wrapped-card(
+  $border: var(--color-set-2-fg-secondary),
+  $background: var(--color-set-1-bg)
+) {
   border: 2px solid $border;
   border-radius: var(--profile-radius);
   background: $background;
 }
+
+@mixin flex($dir: null, $gap: null, $align: null, $justify: null, $wrap: null) {
+  display: flex;
+  flex-direction: $dir;
+  flex-wrap: $wrap;
+  align-items: $align;
+  justify-content: $justify;
+  gap: $gap;
+}
+
+// Vertically centred column inside a card
+@mixin card-stack(
+  $gap,
+  $pad: var(--space-l),
+  $border: var(--color-set-2-fg-secondary),
+  $background: var(--color-set-1-bg),
+  $align: null
+) {
+  @include flex(column, $gap, $align, center);
+  @include wrapped-card($border, $background);
+  padding: $pad;
+}
+
+// Fills remaining height; optionally scrolls with a gutter
+@mixin fill($scroll: false) {
+  flex: 1;
+  min-height: 0;
+  @if $scroll {
+    overflow: auto;
+    padding-right: var(--space-xxs);
+  }
+}
+
+@mixin pill($padding) {
+  padding: $padding;
+  border: 2px solid var(--color-brand-lilac);
+  border-radius: 999px;
+  background: var(--color-brand-lilac-soft);
+  color: var(--color-brand-lilac);
+  font-weight: 700;
+}
+
+@mixin label(
+  $color: var(--color-brand-off-white),
+  $size: var(--font-size-s),
+  $spacing: 0.08em
+) {
+  color: $color;
+  font-size: $size;
+  font-weight: 700;
+  letter-spacing: $spacing;
+  text-transform: uppercase;
+}
+
+@mixin focus-ring($offset: 2px) {
+  outline: 2px solid var(--color-brand-highlight);
+  outline-offset: $offset;
+}
+
+$dot-colors: (
+  show_and_tell: mint,
+  reviewer: yellow,
+  ship_payout: blue,
+  mission: peach,
+  achievement: cream,
+  virality: salmon,
+  shop: blue,
+  vote: blue,
+);
+$verdicts: (
+  blessed: mint,
+  cursed: salmon,
+  neutral: blue,
+);
+$activity-levels: (
+  1: blue-soft,
+  2: blue,
+  3: mint,
+  4: yellow,
+);
+$statuses: (
+  mint: fulfilled,
+  yellow: pending awaiting_verification awaiting_verification_call
+    awaiting_periodical_fulfillment on_hold,
+  salmon: rejected refunded,
+);
 
 .wrapped-page {
   margin: var(--space-xl) auto;
@@ -19,10 +105,7 @@
 }
 
 .wrapped-page__deck-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-m);
+  @include flex($gap: var(--space-m), $align: center, $justify: space-between);
   margin-bottom: var(--space-m);
 }
 
@@ -38,26 +121,17 @@
 }
 
 .wrapped-page__counter {
+  @include pill(var(--space-xxxs) var(--space-m));
   margin: 0;
-  padding: var(--space-xxxs) var(--space-m);
-  border: 2px solid var(--color-brand-lilac);
-  border-radius: 999px;
-  background: var(--color-brand-lilac-soft);
-  color: var(--color-brand-lilac);
   font-size: var(--font-size-s);
-  font-weight: 700;
   letter-spacing: 0.12em;
   white-space: nowrap;
 }
 
 .wrapped-page__eyebrow,
 .wrapped-page__kicker {
+  @include label(var(--color-brand-lilac), $spacing: 0.12em);
   margin: 0 0 var(--space-s);
-  color: var(--color-brand-lilac);
-  font-size: var(--font-size-s);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .wrapped-page__title {
@@ -85,9 +159,7 @@
 }
 
 .wrapped-page__hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-l);
+  @include flex($gap: var(--space-l), $wrap: wrap);
   margin: var(--space-xl) 0 0;
 }
 
@@ -101,9 +173,7 @@
   }
 
   dd {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xxs);
+    @include flex($gap: var(--space-xxs), $align: center);
     margin: var(--space-xxxs) 0 0;
     font-size: var(--font-size-xxxl);
     font-weight: 700;
@@ -135,6 +205,11 @@
   box-shadow: 0 20px 60px var(--color-shadow-deep);
   animation: wrapped-slide-in 280ms ease both;
 
+  // Needed: --intro sets display:flex, which would otherwise override [hidden]
+  &[hidden] {
+    display: none;
+  }
+
   @media (max-width: 600px) {
     height: clamp(420px, calc(100vh - 220px), 640px);
     padding: var(--space-l);
@@ -152,10 +227,6 @@
   .wrapped-page__hero-stat dt {
     color: var(--color-brand-cream);
   }
-
-  .wrapped-page__kicker {
-    color: var(--color-brand-lilac);
-  }
 }
 
 .wrapped-page__slide--finale {
@@ -163,23 +234,18 @@
   background: var(--color-set-3-bg);
 }
 
-.wrapped-page__slide[hidden] {
-  display: none;
-}
-
 .wrapped-page__slide-content {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
 }
 
 .wrapped-page__slide-content--intro {
   max-width: 760px;
   height: auto;
-  min-height: 0;
   margin-block: auto;
   overflow: visible;
 }
@@ -189,10 +255,7 @@
 }
 
 .wrapped-page__section-header--with-action {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-m);
+  @include flex($gap: var(--space-m), $align: flex-start, $justify: space-between);
 
   @media (max-width: 700px) {
     flex-direction: column;
@@ -219,20 +282,13 @@
 }
 
 .wrapped-page__link {
+  @include pill(var(--space-xxxs) var(--space-s));
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
-  padding: var(--space-xxxs) var(--space-s);
-  border: 2px solid var(--color-brand-lilac);
-  border-radius: 999px;
-  background: var(--color-brand-lilac-soft);
-  color: var(--color-brand-lilac);
-  font-weight: 700;
   text-decoration: none;
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease;
+  transition: 200ms ease;
+  transition-property: background-color, border-color, color;
 
   &::after {
     content: "↗";
@@ -247,8 +303,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-brand-highlight);
-    outline-offset: 2px;
+    @include focus-ring;
   }
 
   &--compact {
@@ -292,9 +347,7 @@
 }
 
 .wrapped-page__breakdown-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+  @include flex($gap: var(--space-xs), $align: center);
   font-size: var(--font-size-m);
 }
 
@@ -305,30 +358,10 @@
   background: var(--color-brand-lilac);
   flex-shrink: 0;
 
-  &--show_and_tell {
-    background: var(--color-brand-mint);
-  }
-  &--reviewer {
-    background: var(--color-brand-yellow);
-  }
-  &--ship_payout {
-    background: var(--color-brand-blue);
-  }
-  &--mission {
-    background: var(--color-brand-peach);
-  }
-  &--achievement {
-    background: var(--color-brand-cream);
-  }
-  &--virality {
-    background: var(--color-brand-salmon);
-  }
-  &--manual {
-    background: var(--color-brand-lilac);
-  }
-  &--shop,
-  &--vote {
-    background: var(--color-brand-blue);
+  @each $name, $color in $dot-colors {
+    &--#{$name} {
+      background: var(--color-brand-#{$color});
+    }
   }
 }
 
@@ -354,18 +387,12 @@
 }
 
 .wrapped-page__haul-kicker {
+  @include label($spacing: 0.1em);
   margin: 0;
-  color: var(--color-brand-off-white);
-  font-size: var(--font-size-s);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .wrapped-page__haul-amount {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+  @include flex($gap: var(--space-xs), $align: center);
   margin: var(--space-xs) 0;
   font-size: var(--font-size-xxxl);
   font-weight: 700;
@@ -382,11 +409,8 @@
 }
 
 .wrapped-page__best-ship {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
+  @include fill;
+  @include flex(column, var(--space-m));
 }
 
 .wrapped-page__best-ship-hero {
@@ -408,10 +432,7 @@
 }
 
 .wrapped-page__best-ship-total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-xs);
+  @include flex($gap: var(--space-xs), $align: baseline, $wrap: wrap);
   margin: 0;
   font-size: clamp(2.5rem, 5vw, 4.5rem);
   font-weight: 700;
@@ -425,15 +446,11 @@
 }
 
 .wrapped-page__best-ship-total-label {
-  font-size: var(--font-size-m);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  @include label(inherit, var(--font-size-m));
 }
 
 .wrapped-page__best-ship-stats {
-  flex: 1;
-  min-height: 0;
+  @include fill;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-m);
@@ -448,21 +465,12 @@
 }
 
 .wrapped-page__highlight-stat {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-xs);
-  padding: var(--space-l);
-  @include wrapped-card;
+  @include card-stack(var(--space-xs));
 }
 
 .wrapped-page__virality-card-label,
 .wrapped-page__highlight-stat-label {
-  color: var(--color-brand-off-white);
-  font-size: var(--font-size-s);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  @include label;
 }
 
 .wrapped-page__virality-card-label {
@@ -470,29 +478,19 @@
 }
 
 .wrapped-page__virality-grid {
-  flex: 1;
-  min-height: 0;
+  @include fill(true);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-m);
   align-content: start;
-  overflow: auto;
-  padding-right: var(--space-xxs);
 }
 
 .wrapped-page__virality-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-s);
-  padding: var(--space-l);
-  @include wrapped-card(var(--color-brand-mint));
+  @include card-stack(var(--space-s), $border: var(--color-brand-mint));
 }
 
 .wrapped-page__virality-card-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+  @include flex($gap: var(--space-xs), $align: center);
   margin: 0;
   font-size: clamp(2rem, 4vw, 3.5rem);
   font-weight: 700;
@@ -506,12 +504,11 @@
 }
 
 .wrapped-page__table-wrap {
-  flex: 1;
-  min-height: 0;
+  @include fill;
+  @include wrapped-card;
   width: 100%;
   max-width: 100%;
   overflow: auto;
-  @include wrapped-card;
 }
 
 .wrapped-page__table {
@@ -539,34 +536,19 @@
   font-size: var(--font-size-s);
   white-space: nowrap;
 
-  &--fulfilled {
-    background: var(--color-brand-mint-soft);
-    color: var(--color-brand-mint);
-  }
-  &--pending,
-  &--awaiting_verification,
-  &--awaiting_verification_call,
-  &--awaiting_periodical_fulfillment,
-  &--on_hold {
-    background: var(--color-brand-yellow-soft);
-    color: var(--color-brand-yellow);
-  }
-  &--rejected,
-  &--refunded {
-    background: var(--color-brand-salmon-soft);
-    color: var(--color-brand-salmon);
+  @each $color, $names in $statuses {
+    @each $name in $names {
+      &--#{$name} {
+        background: var(--color-brand-#{$color}-soft);
+        color: var(--color-brand-#{$color});
+      }
+    }
   }
 }
 
 .wrapped-page__highlight {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-l);
-  overflow: auto;
-  padding-right: var(--space-xxs);
+  @include fill(true);
+  @include flex(column, var(--space-l), flex-start);
 
   > :first-child {
     margin-top: auto;
@@ -578,12 +560,8 @@
 }
 
 .wrapped-page__highlight-label {
+  @include label($size: var(--font-size-m));
   margin-bottom: 0;
-  color: var(--color-brand-off-white);
-  font-size: var(--font-size-m);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .wrapped-page__highlight-title {
@@ -591,10 +569,7 @@
 }
 
 .wrapped-page__highlight-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-s);
+  @include flex($gap: var(--space-s), $align: baseline, $wrap: wrap);
   margin: 0;
   color: var(--color-brand-cream);
   font-size: clamp(4rem, 10vw, 8rem);
@@ -607,24 +582,10 @@
     align-self: center;
   }
 
-  &--mint {
-    color: var(--color-brand-mint);
-  }
-
-  &--salmon {
-    color: var(--color-brand-salmon);
-  }
-
-  &--yellow {
-    color: var(--color-brand-yellow);
-  }
-
-  &--blue {
-    color: var(--color-brand-blue);
-  }
-
-  &--lilac {
-    color: var(--color-brand-lilac);
+  @each $color in mint salmon yellow blue lilac {
+    &--#{$color} {
+      color: var(--color-brand-#{$color});
+    }
   }
 }
 
@@ -647,12 +608,10 @@
   grid-template-columns: repeat(2, 1fr);
   gap: var(--space-m);
 
-  &--three {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  &--four {
-    grid-template-columns: repeat(4, 1fr);
+  @each $name, $cols in (three: 3, four: 4) {
+    &--#{$name} {
+      grid-template-columns: repeat($cols, 1fr);
+    }
   }
 
   @media (max-width: 900px) {
@@ -679,31 +638,33 @@
 }
 
 .wrapped-page__streak-layout {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  overflow: auto;
-  padding-right: var(--space-xxs);
+  @include fill(true);
+  @include flex(column, var(--space-m));
+
+  .wrapped-page__highlight-stat {
+    padding: var(--space-m);
+  }
+
+  .wrapped-page__highlight-stat-value {
+    font-size: var(--font-size-xl);
+  }
 }
 
 .wrapped-page__activity-panel {
-  flex: 1;
-  min-height: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  padding: var(--space-l);
+  @include flex(column, var(--space-m));
   @include wrapped-card;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-l);
 }
 
 .wrapped-page__activity-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-m);
+  @include flex(
+    $gap: var(--space-xs) var(--space-m),
+    $align: baseline,
+    $justify: space-between,
+    $wrap: wrap
+  );
 }
 
 .wrapped-page__activity-title,
@@ -723,10 +684,10 @@
 }
 
 .wrapped-page__activity-scroll {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
+  @include fill;
+  // The graph centres itself with auto margins, so flex-start here keeps the
+  // top reachable if the graph ever grows taller than the panel.
+  @include flex($align: flex-start);
   overflow: auto;
 }
 
@@ -749,20 +710,10 @@
   border-radius: 2px;
   background: var(--color-set-2-bg);
 
-  &--level-1 {
-    background: var(--color-brand-blue-soft);
-  }
-
-  &--level-2 {
-    background: var(--color-brand-blue);
-  }
-
-  &--level-3 {
-    background: var(--color-brand-mint);
-  }
-
-  &--level-4 {
-    background: var(--color-brand-yellow);
+  @each $level, $color in $activity-levels {
+    &--level-#{$level} {
+      background: var(--color-brand-#{$color});
+    }
   }
 
   &--sticky {
@@ -772,10 +723,7 @@
 }
 
 .wrapped-page__activity-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
+  @include flex($gap: var(--space-xs), $align: center, $wrap: wrap);
   color: var(--color-brand-off-white);
   font-size: var(--font-size-s);
 }
@@ -788,27 +736,22 @@
 }
 
 .wrapped-page__verdict-card {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
-  padding: var(--space-xl);
+  @include flex(column, var(--space-s));
   @include wrapped-card(var(--color-brand-lilac));
+  width: 100%;
+  padding: var(--space-l);
 
   .wrapped-page__verdict {
-    font-size: clamp(2.5rem, 6vw, 5rem);
+    font-size: clamp(2rem, 4vw, 3.5rem);
     line-height: 1;
   }
 }
 
 .wrapped-page__leaderboard {
-  flex: 1;
-  min-height: 0;
+  @include fill(true);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-m);
-  overflow: auto;
-  padding-right: var(--space-xxs);
 
   @media (max-width: 750px) {
     grid-template-columns: 1fr;
@@ -816,20 +759,16 @@
 }
 
 .wrapped-page__leaderboard-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-m);
-  padding: var(--space-xl);
-  @include wrapped-card(var(--color-brand-lilac));
+  @include card-stack(
+    var(--space-m),
+    var(--space-xl),
+    var(--color-brand-lilac),
+    $align: flex-start
+  );
 }
 
 .wrapped-page__leaderboard-rank {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-s);
+  @include flex($gap: var(--space-s), $align: baseline, $wrap: wrap);
   margin: 0;
   color: var(--color-brand-lilac);
   font-size: clamp(3.5rem, 7vw, 6rem);
@@ -872,9 +811,7 @@
 }
 
 .wrapped-page__podium-score {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xxs);
+  @include flex($gap: var(--space-xxs), $align: center);
   color: var(--color-brand-mint);
   font-weight: 700;
   white-space: nowrap;
@@ -886,49 +823,37 @@
 }
 
 .wrapped-page__collection-list {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   align-content: start;
   gap: var(--space-m);
-  overflow: auto;
   margin: 0;
-  padding: 0 var(--space-xxs) 0 0;
+  padding: 0;
   list-style: none;
+  @include fill(true); // after the padding reset so the gutter wins
 }
 
 .wrapped-page__collection-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-s);
-  padding: var(--space-l);
-  @include wrapped-card;
+  @include card-stack(var(--space-s));
   overflow-wrap: anywhere;
 }
 
 .wrapped-page__verdict {
   font-weight: 700;
 
-  &--blessed {
-    color: var(--color-brand-mint);
-  }
-  &--cursed {
-    color: var(--color-brand-salmon);
-  }
-  &--neutral {
-    color: var(--color-brand-blue);
+  @each $name, $color in $verdicts {
+    &--#{$name} {
+      color: var(--color-brand-#{$color});
+    }
   }
 }
 
 .wrapped-page__bento {
+  @include fill;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: var(--space-s);
-  flex: 1;
-  min-height: 0;
   overflow: hidden;
   margin: 0;
   padding: 0;
@@ -951,73 +876,69 @@
 }
 
 .wrapped-page__bento-cell {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-xxs);
+  @include card-stack(
+    var(--space-xxs),
+    var(--space-s),
+    $background: var(--color-set-2-bg)
+  );
   min-height: 0;
-  padding: var(--space-s);
-  @include wrapped-card($background: var(--color-set-2-bg));
 
   &:nth-child(3n + 2) {
     background: var(--color-set-4-bg);
   }
+
   &:nth-child(4n + 3) {
     border-color: var(--color-brand-lilac);
   }
-}
 
-.wrapped-page__bento-cell.wrapped-page__bento-cell--feature {
-  border-color: var(--color-brand-mint);
-  background: var(--color-set-4-bg);
-
-  @media (max-width: 600px) {
-    grid-column: auto;
-    grid-row: auto;
-  }
-}
-
-.wrapped-page__bento-cell.wrapped-page__bento-cell--activity {
-  grid-column: 3 / 4;
-  grid-row: 4 / 5;
-  min-height: 0;
-  justify-content: flex-start;
-  padding: var(--space-xxs);
-  background: var(--color-set-1-bg);
-
-  .wrapped-page__activity-summary {
-    display: none;
+  // `&#{&}` doubles the class so these beat the :nth-child rules above
+  &#{&}--feature {
+    border-color: var(--color-brand-mint);
+    background: var(--color-set-4-bg);
   }
 
-  .wrapped-page__activity-scroll {
-    flex: 0 0 auto;
-    width: 100%;
+  &#{&}--activity {
+    grid-column: 3 / 4;
+    grid-row: 4 / 5;
     min-height: 0;
-    justify-content: center;
+    justify-content: flex-start;
     overflow: hidden;
-  }
+    padding: var(--space-xxs);
+    background: var(--color-set-1-bg);
 
-  .wrapped-page__activity-graph {
-    grid-template-rows: repeat(7, 7px);
-    grid-auto-columns: 7px;
-    gap: 2px;
-    padding: 0;
-  }
+    .wrapped-page__activity-summary {
+      display: none;
+    }
 
-  .wrapped-page__activity-day {
-    width: 7px;
-    height: 7px;
-  }
+    .wrapped-page__activity-scroll {
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: 0;
+      justify-content: center;
+      overflow: hidden;
+    }
 
-  @media (max-width: 960px) {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    min-height: 150px;
-  }
+    .wrapped-page__activity-graph {
+      grid-template-rows: repeat(7, 6px);
+      grid-auto-columns: 6px;
+      gap: 1px;
+      padding: 0;
+    }
 
-  @media (max-width: 600px) {
-    grid-column: auto;
-    grid-row: auto;
+    .wrapped-page__activity-day {
+      width: 6px;
+      height: 6px;
+    }
+
+    @media (max-width: 960px) {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      min-height: 150px;
+    }
+
+    @media (max-width: 600px) {
+      grid-column: auto;
+    }
   }
 }
 
@@ -1028,9 +949,7 @@
 }
 
 .wrapped-page__bento-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xxs);
+  @include flex($gap: var(--space-xxs), $align: center);
   font-size: var(--font-size-xl);
   font-weight: 700;
   line-height: var(--line-height-headers);
@@ -1058,11 +977,7 @@
 }
 
 .wrapped-page__dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-s);
-  flex-wrap: wrap;
+  @include flex($gap: var(--space-s), $align: center, $justify: center, $wrap: wrap);
 }
 
 .wrapped-page__dot {
@@ -1073,18 +988,15 @@
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    transform 200ms ease;
+  transition: 200ms ease;
+  transition-property: background-color, border-color, transform;
 
   &:hover {
     border-color: var(--color-brand-mint);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-brand-highlight);
-    outline-offset: 3px;
+    @include focus-ring(3px);
   }
 }
 

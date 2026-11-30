@@ -1,46 +1,37 @@
 <% content_for :title, "Your Stardance Wrapped" %>
 <% activity = @wrapped.activity_graph %>
 <% slide_labels = @wrapped.slide_labels %>
+<% name = @wrapped.user.display_name %>
 
 <div class="app-layout">
   <main class="app-layout__main wrapped-page" data-controller="wrapped-slides">
     <header class="wrapped-page__deck-header">
       <div class="wrapped-page__deck-identity">
         <p class="wrapped-page__eyebrow">Your all-time Stardance recap</p>
-        <p class="wrapped-page__deck-name">The story so far, @<%= @wrapped.user.display_name %></p>
+        <p class="wrapped-page__deck-name">The story so far, @<%= name %></p>
       </div>
       <p class="wrapped-page__counter" data-wrapped-slides-target="counter" aria-live="polite">01 / <%= format("%02d", slide_labels.size) %></p>
     </header>
 
     <div class="wrapped-page__viewport">
-      <%= render layout: "wrapped/slide", locals: { label: "Intro", id: "wrapped-intro", variant: "intro" } do %>
+      <%= wrapped_slide "Intro", "intro", variant: "intro" do %>
         <p class="wrapped-page__kicker">All time · just for you</p>
         <h1 class="wrapped-page__title" id="wrapped-intro">Your Stardance <em class="wrapped-page__title-accent">wrapped</em></h1>
-        <p class="wrapped-page__intro">
-          Here's everything you've built, earned, rated and collected, @<%= @wrapped.user.display_name %>.
-        </p>
+        <p class="wrapped-page__intro">Here's everything you've built, earned, rated and collected, @<%= name %>.</p>
         <dl class="wrapped-page__hero-stats">
-          <div class="wrapped-page__hero-stat">
-            <dt>Earned</dt>
-            <dd><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(@wrapped.total_earned) %></dd>
-          </div>
-          <div class="wrapped-page__hero-stat">
-            <dt>Spent</dt>
-            <dd><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(@wrapped.total_spent) %></dd>
-          </div>
-          <div class="wrapped-page__hero-stat">
-            <dt>Balance</dt>
-            <dd><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(@wrapped.balance) %></dd>
-          </div>
+          <% { "Earned" => :total_earned, "Spent" => :total_spent, "Balance" => :balance }.each do |label, key| %>
+            <div class="wrapped-page__hero-stat">
+              <dt><%= label %></dt>
+              <dd><%= wrapped_stardust(@wrapped.public_send(key)) %></dd>
+            </div>
+          <% end %>
         </dl>
         <p class="wrapped-page__slide-hint">Use the arrows, dots, or your keyboard's left and right keys to explore.</p>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Earned", id: "wrapped-earned" } do %>
-        <%= render "wrapped/slide_header", label: "Earned", id: "wrapped-earned", title: "Every bit of stardust you earned", intro: "Every earned payout, grouped by where it came from." %>
-
+      <%= wrapped_slide "Earned", "earned", title: "Every bit of stardust you earned", intro: "Every earned payout, grouped by where it came from." do %>
         <% if @wrapped.categories.any? %>
-          <% largest_category = @wrapped.categories.first[:amount].to_f %>
+          <% largest = [ @wrapped.categories.first[:amount].to_f, 1 ].max %>
           <ul class="wrapped-page__breakdown">
             <% @wrapped.categories.each do |category| %>
               <li class="wrapped-page__breakdown-row">
@@ -48,12 +39,8 @@
                   <span class="wrapped-page__category-dot wrapped-page__category-dot--<%= category[:key] %>" aria-hidden="true"></span>
                   <%= category[:label] %>
                 </span>
-                <%= render "shared/progress_bar",
-                           value: category[:amount],
-                           max: [ largest_category, 1 ].max,
-                           label: category[:label],
-                           class_name: "wrapped-page__breakdown-bar" %>
-                <span class="wrapped-page__breakdown-amount">+<%= number_with_delimiter(category[:amount]) %></span>
+                <%= render "shared/progress_bar", value: category[:amount], max: largest, label: category[:label], class_name: "wrapped-page__breakdown-bar" %>
+                <span class="wrapped-page__breakdown-amount">+<%= wrapped_num(category[:amount]) %></span>
               </li>
             <% end %>
           </ul>
@@ -64,138 +51,89 @@
         <% if (haul = @wrapped.biggest_haul) %>
           <div class="wrapped-page__haul">
             <p class="wrapped-page__haul-kicker">Biggest single earning</p>
-            <p class="wrapped-page__haul-amount"><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %>+<%= number_with_delimiter(haul[:amount]) %></p>
+            <p class="wrapped-page__haul-amount"><%= wrapped_stardust(haul[:amount], prefix: "+") %></p>
             <p class="wrapped-page__haul-source"><%= haul[:source] %><% if haul[:reason].present? %> · <%= haul[:reason] %><% end %></p>
-            <p class="wrapped-page__haul-date"><%= haul[:date]&.strftime("%b %d, %Y") %></p>
+            <p class="wrapped-page__haul-date"><%= wrapped_date(haul[:date]) %></p>
           </div>
         <% end %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Spent", id: "wrapped-spent" } do %>
-        <%= render "wrapped/slide_header", label: "Spent", id: "wrapped-spent", title: "The stardust you put back in" %>
-
-        <div class="wrapped-page__highlight">
-          <p class="wrapped-page__highlight-label">Total stardust spent</p>
-          <p class="wrapped-page__highlight-value wrapped-page__highlight-value--salmon">
-            <%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(@wrapped.total_spent) %>
-          </p>
-          <p class="wrapped-page__highlight-note">Shop orders and other stardust deductions, all together.</p>
-          <div class="wrapped-page__highlight-stats">
-            <%= render "wrapped/highlight_stat", label: "Shop spending", value: number_with_delimiter(@wrapped.orders_spent) %>
-            <%= render "wrapped/highlight_stat", label: "Orders placed", value: number_with_delimiter(@wrapped.orders_count) %>
-          </div>
-        </div>
+      <%= wrapped_slide "Spent", "spent", title: "The stardust you put back in" do %>
+        <%= render "wrapped/highlight",
+                   label: "Total stardust spent",
+                   value: wrapped_stardust(@wrapped.total_spent),
+                   color: "salmon",
+                   note: "Shop orders and other stardust deductions, all together.",
+                   stats: @wrapped.orders_count.zero? ? [] : [
+                     [ "Shop spending", wrapped_num(@wrapped.orders_spent) ],
+                     [ "Orders placed", wrapped_num(@wrapped.orders_count) ]
+                   ] %>
       <% end %>
 
       <% if (purchase = @wrapped.biggest_purchase) %>
-        <%= render layout: "wrapped/slide", locals: { label: "Biggest purchase", id: "wrapped-biggest-purchase" } do %>
-          <%= render "wrapped/slide_header", label: "Biggest purchase", id: "wrapped-biggest-purchase", title: "Your biggest stardust drop", intro: "The single shop order that cost you the most." %>
-
-          <div class="wrapped-page__highlight">
-            <p class="wrapped-page__highlight-label"><%= purchase[:name] %></p>
-            <p class="wrapped-page__highlight-value wrapped-page__highlight-value--yellow">
-              <%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(purchase[:amount]) %>
-            </p>
-            <p class="wrapped-page__highlight-note">One memorable treat, funded with your hard-earned stardust.</p>
-            <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--three">
-              <%= render "wrapped/highlight_stat", label: "Quantity", value: purchase[:quantity] %>
-              <%= render "wrapped/highlight_stat", label: "Status", value: purchase[:status], small: true %>
-              <%= render "wrapped/highlight_stat", label: "Ordered", value: purchase[:date]&.strftime("%b %d, %Y"), small: true %>
-            </div>
-          </div>
+        <%= wrapped_slide "Biggest purchase", "biggest-purchase", title: "Your biggest stardust drop", intro: "The single shop order that cost you the most." do %>
+          <%= render "wrapped/highlight",
+                     label: purchase[:name],
+                     value: wrapped_stardust(purchase[:amount]),
+                     color: "yellow",
+                     note: "One memorable treat, funded with your hard-earned stardust.",
+                     stats_size: "three",
+                     stats: [ [ "Quantity", purchase[:quantity] ],
+                              [ "Status", purchase[:status], true ],
+                              [ "Ordered", wrapped_date(purchase[:date]), true ] ] %>
         <% end %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Devlogs", id: "wrapped-devlogs" } do %>
-        <%= render "wrapped/slide_header", label: "Devlogs", id: "wrapped-devlogs", title: "You showed up and built" %>
-
-        <div class="wrapped-page__highlight">
-          <p class="wrapped-page__highlight-label">Devlogs written</p>
-          <p class="wrapped-page__highlight-value"><%= number_with_delimiter(@wrapped.total_devlogs) %></p>
-          <p class="wrapped-page__highlight-note">Every update you personally posted to document the journey.</p>
-          <div class="wrapped-page__highlight-stats">
-            <%= render "wrapped/highlight_stat", label: "Devlog hours", value: number_with_precision(@wrapped.total_devlog_hours, precision: 1) %>
-            <%= render "wrapped/highlight_stat", label: "Projects documented", value: number_with_delimiter(@wrapped.devlog_projects.size) %>
-          </div>
-        </div>
+      <%= wrapped_slide "Devlogs", "devlogs", title: "You showed up and built" do %>
+        <%= render "wrapped/highlight",
+                   label: "Devlogs written",
+                   value: wrapped_num(@wrapped.total_devlogs),
+                   note: "Every update you personally posted to document the journey.",
+                   stats: [ [ "Devlog hours", wrapped_hours(@wrapped.total_devlog_hours) ],
+                            [ "Projects documented", wrapped_num(@wrapped.devlog_projects.size) ] ] %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Devlog breakdown", id: "wrapped-devlog-breakdown" } do %>
-        <%= render "wrapped/slide_header", label: "Devlog breakdown", id: "wrapped-devlog-breakdown", title: "Where those devlogs went" %>
-
-        <% if @wrapped.devlog_projects.any? %>
-          <div class="wrapped-page__table-wrap">
-            <table class="space-table wrapped-page__table">
-              <thead>
-                <tr>
-                  <th>Project</th>
-                  <th>Devlogs</th>
-                  <th>Your devlog hours</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% @wrapped.devlog_projects.each do |project| %>
-                  <tr>
-                    <td><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link wrapped-page__link--compact" %></td>
-                    <td><%= number_with_delimiter(project[:count]) %></td>
-                    <td><%= number_with_precision(project[:hours], precision: 1) %></td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        <% else %>
-          <p class="wrapped-page__empty">No devlogs yet. Your build story starts with the first update.</p>
-        <% end %>
+      <%= wrapped_slide "Devlog breakdown", "devlog-breakdown", title: "Where those devlogs went" do %>
+        <%= render "wrapped/table",
+                   headers: [ "Project", "Devlogs", "Your devlog hours" ],
+                   rows: @wrapped.devlog_projects.map { |p| [ wrapped_link(p, :compact), wrapped_num(p[:count]), wrapped_hours(p[:hours]) ] },
+                   empty: "No devlogs yet. Your build story starts with the first update." %>
       <% end %>
 
       <% if (project = @wrapped.most_time_project) %>
-        <%= render layout: "wrapped/slide", locals: { label: "Most time", id: "wrapped-most-time" } do %>
-          <%= render "wrapped/slide_header", label: "Most time", id: "wrapped-most-time", title: "The project you lived in", intro: "Your most time spent devlogging one project." %>
-
-          <div class="wrapped-page__highlight">
-            <p class="wrapped-page__highlight-label">Most devlog time</p>
-            <h3 class="wrapped-page__highlight-title"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %></h3>
-            <p class="wrapped-page__highlight-value wrapped-page__highlight-value--blue"><%= number_with_precision(project[:hours], precision: 1) %><span class="wrapped-page__highlight-unit">hours</span></p>
-            <div class="wrapped-page__highlight-stats">
-              <%= render "wrapped/highlight_stat", label: "Devlogs on this project", value: number_with_delimiter(project[:count]) %>
-              <%= render "wrapped/highlight_stat", label: "Share of your devlog time", value: number_to_percentage(project[:hours].to_f / @wrapped.total_devlog_hours * 100, precision: 0) %>
-            </div>
-          </div>
+        <%= wrapped_slide "Most time", "most-time", title: "The project you lived in", intro: "Your most time spent devlogging one project." do %>
+          <%= render "wrapped/highlight",
+                     label: "Most devlog time",
+                     title: wrapped_link(project),
+                     value: wrapped_hours(project[:hours]),
+                     unit: "hours",
+                     color: "blue",
+                     stats: [ [ "Devlogs on this project", wrapped_num(project[:count]) ],
+                              [ "Share of your devlog time", number_to_percentage(project[:hours].to_f / @wrapped.total_devlog_hours * 100, precision: 0) ] ] %>
         <% end %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Streaks", id: "wrapped-streaks" } do %>
-        <%= render "wrapped/slide_header", label: "Streaks", id: "wrapped-streaks", title: "Your streak, one square at a time", intro: "Daily coding activity and your Sticky Streak journey through the program." %>
-
+      <%= wrapped_slide "Streaks", "streaks", title: "Your streak, one square at a time", intro: "Daily coding activity and your Sticky Streak journey through the program." do %>
         <% streak = @wrapped.streak %>
         <div class="wrapped-page__streak-layout">
           <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--four">
-            <%= render "wrapped/highlight_stat", label: "Current streak", value: pluralize(number_with_delimiter(streak[:current]), "day") %>
-            <%= render "wrapped/highlight_stat", label: "Longest streak", value: pluralize(number_with_delimiter(streak[:longest]), "day") %>
-            <%= render "wrapped/highlight_stat", label: "Sticky Streak days", value: number_with_delimiter(streak[:sticky_days]) %>
-            <%= render "wrapped/highlight_stat", label: "Stickers claimed", value: number_with_delimiter(streak[:claimed_stickers]) %>
+            <% [ [ "Current streak", pluralize(wrapped_num(streak[:current]), "day") ],
+                 [ "Longest streak", pluralize(wrapped_num(streak[:longest]), "day") ],
+                 [ "Sticky Streak days", wrapped_num(streak[:sticky_days]) ],
+                 [ "Stickers claimed", wrapped_num(streak[:claimed_stickers]) ] ].each do |label, value| %>
+              <%= render "wrapped/highlight_stat", label: label, value: value %>
+            <% end %>
           </div>
 
           <div class="wrapped-page__activity-panel">
             <div class="wrapped-page__activity-header">
               <p class="wrapped-page__activity-title">June–October activity</p>
-              <p class="wrapped-page__activity-summary">
-                <%= pluralize(number_with_delimiter(activity[:active_days]), "active day") %> ·
-                <%= distance_of_time_in_words(activity[:total_seconds]) %> coded
-              </p>
+              <p class="wrapped-page__activity-summary"><%= wrapped_activity_summary(activity) %></p>
             </div>
 
             <div class="wrapped-page__activity-scroll">
-              <div class="wrapped-page__activity-graph"
-                   role="img"
-                   aria-label="Daily coding activity: <%= pluralize(activity[:active_days], "active day") %> and <%= distance_of_time_in_words(activity[:total_seconds]) %> coded">
-                <% activity[:days].each do |day| %>
-                  <% label = "#{day[:date].strftime("%b %d, %Y")} · #{distance_of_time_in_words(day[:seconds])}#{" · Sticky Streak window" if day[:sticky]}" %>
-                  <span class="wrapped-page__activity-day wrapped-page__activity-day--level-<%= day[:level] %><%= " wrapped-page__activity-day--sticky" if day[:sticky] %>"
-                        title="<%= label %>"
-                        aria-hidden="true"></span>
-                <% end %>
+              <div class="wrapped-page__activity-graph" role="img" aria-label="Daily coding activity: <%= wrapped_activity_summary(activity) %>">
+                <%= wrapped_activity_days(activity[:days], detailed: true) %>
               </div>
             </div>
 
@@ -214,15 +152,12 @@
         </div>
       <% end %>
 
-      <% if @wrapped.leaderboard[:rank] %>
-        <%= render layout: "wrapped/slide", locals: { label: "Leaderboard", id: "wrapped-leaderboard" } do %>
-          <%= render "wrapped/slide_header", label: "Leaderboard", id: "wrapped-leaderboard", title: "Your place among the stars", intro: "The all-time stardust-earned leaderboard." %>
-
-          <% leaderboard = @wrapped.leaderboard %>
+      <% if (leaderboard = @wrapped.leaderboard)[:rank] %>
+        <%= wrapped_slide "Leaderboard", "leaderboard", title: "Your place among the stars", intro: "The all-time stardust-earned leaderboard." do %>
           <div class="wrapped-page__leaderboard">
             <div class="wrapped-page__leaderboard-hero">
               <p class="wrapped-page__highlight-label">Your all-time position</p>
-              <p class="wrapped-page__leaderboard-rank">#<%= number_with_delimiter(leaderboard[:rank]) %><span>out of <%= number_with_delimiter(leaderboard[:total]) %></span></p>
+              <p class="wrapped-page__leaderboard-rank">#<%= wrapped_num(leaderboard[:rank]) %><span>out of <%= wrapped_num(leaderboard[:total]) %></span></p>
               <%= link_to "View leaderboard", leaderboard_path, class: "wrapped-page__link" %>
             </div>
 
@@ -232,7 +167,7 @@
                   <li class="wrapped-page__podium-row">
                     <span class="wrapped-page__podium-rank">#<%= index + 1 %></span>
                     <span class="wrapped-page__podium-name"><%= leader[:name] %><%= " (you)" if leader[:id] == @wrapped.user.id %></span>
-                    <span class="wrapped-page__podium-score"><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(leader[:earned]) %></span>
+                    <span class="wrapped-page__podium-score"><%= wrapped_stardust(leader[:earned]) %></span>
                   </li>
                 <% end %>
               </ol>
@@ -241,230 +176,141 @@
         <% end %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Projects", id: "wrapped-projects" } do %>
-        <%= render "wrapped/slide_header", label: "Projects", id: "wrapped-projects", title: "What you shipped", intro: "#{pluralize(number_with_delimiter(@wrapped.shipped_projects.size), 'project')}, #{number_with_precision(@wrapped.total_hours, precision: 1)} hours of devlogs, #{pluralize(number_with_delimiter(@wrapped.superstars.size), 'Super Star')}." %>
-
-        <% if @wrapped.shipped_projects.any? %>
-          <div class="wrapped-page__table-wrap">
-            <table class="space-table wrapped-page__table">
-              <thead>
-                <tr>
-                  <th>Project</th>
-                  <th>Devlog hours</th>
-                  <th>Ship stardust</th>
-                  <th>Virality</th>
-                  <th>Multiplier</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% @wrapped.shipped_projects.each do |project| %>
-                  <tr>
-                    <td><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link wrapped-page__link--compact" %></td>
-                    <td><%= number_with_precision(project[:hours], precision: 1) %></td>
-                    <td><%= number_with_delimiter(project[:stardust]) %></td>
-                    <td><%= project[:virality].positive? ? number_with_delimiter(project[:virality]) : "—" %></td>
-                    <td><%= project[:multiplier] ? "#{number_with_precision(project[:multiplier], precision: 1)}×" : "—" %></td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        <% else %>
-          <p class="wrapped-page__empty">No shipped projects yet. Your first ship will show up here.</p>
-        <% end %>
+      <%= wrapped_slide "Projects", "projects", title: "What you shipped",
+                        intro: "#{pluralize(wrapped_num(@wrapped.shipped_projects.size), 'project')}, #{wrapped_hours(@wrapped.total_hours)} hours of devlogs, #{pluralize(wrapped_num(@wrapped.superstars.size), 'Super Star')}." do %>
+        <%= render "wrapped/table",
+                   headers: [ "Project", "Devlog hours", "Ship stardust", "Virality", "Multiplier" ],
+                   rows: @wrapped.shipped_projects.map { |p|
+                     [ wrapped_link(p, :compact), wrapped_hours(p[:hours]), wrapped_num(p[:stardust]),
+                       p[:virality].positive? ? wrapped_num(p[:virality]) : "—", wrapped_multiplier(p[:multiplier]) ]
+                   },
+                   empty: "No shipped projects yet. Your first ship will show up here." %>
       <% end %>
 
       <% if @wrapped.superstars.any? %>
-        <%= render layout: "wrapped/slide", locals: { label: "Super Stars", id: "wrapped-superstars" } do %>
-          <%= render "wrapped/slide_header", label: "Super Stars", id: "wrapped-superstars", title: "Your Super Stars", intro: "Projects that caught the team's eye in a very good way." %>
-
-          <ul class="wrapped-page__collection-list">
-            <% @wrapped.superstars.each do |project| %>
-              <li class="wrapped-page__collection-item">
-                <%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %>
-                <span class="wrapped-page__collection-note">Super Star<%= " · #{project[:date].strftime("%b %d, %Y")}" if project[:date] %></span>
-              </li>
-            <% end %>
-          </ul>
+        <%= wrapped_slide "Super Stars", "superstars", title: "Your Super Stars", intro: "Projects that caught the team's eye in a very good way." do %>
+          <%= render "wrapped/collection",
+                     items: @wrapped.superstars.map { |p| [ wrapped_link(p), "Super Star#{" · #{wrapped_date(p[:date])}" if p[:date]}" ] } %>
         <% end %>
       <% end %>
 
       <% if (best = @wrapped.best_project) %>
-        <%= render layout: "wrapped/slide", locals: { label: "Best ship", id: "wrapped-best-ship" } do %>
-          <%= render "wrapped/slide_header", label: "Best ship", id: "wrapped-best-ship", title: "Your best ship", intro: "Your top project by ship payouts and virality." %>
-
+        <%= wrapped_slide "Best ship", "best-ship", title: "Your best ship", intro: "Your top project by ship payouts and virality." do %>
           <div class="wrapped-page__best-ship">
             <div class="wrapped-page__best-ship-hero">
               <p class="wrapped-page__kicker">Top project</p>
-              <h3 class="wrapped-page__best-ship-title"><%= link_to best[:title], project_path(best[:id]), class: "wrapped-page__link wrapped-page__link--on-light" %></h3>
+              <h3 class="wrapped-page__best-ship-title"><%= wrapped_link(best, "on-light") %></h3>
               <p class="wrapped-page__best-ship-total">
-                <%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(best[:total_stardust]) %>
+                <%= wrapped_stardust(best[:total_stardust]) %>
                 <span class="wrapped-page__best-ship-total-label">total stardust</span>
               </p>
             </div>
 
             <div class="wrapped-page__best-ship-stats">
-              <%= render "wrapped/highlight_stat", label: "Ship stardust", value: number_with_delimiter(best[:stardust]) %>
-              <%= render "wrapped/highlight_stat", label: "Virality", value: number_with_delimiter(best[:virality]) %>
-              <%= render "wrapped/highlight_stat", label: "Multiplier", value: best[:multiplier] ? "#{number_with_precision(best[:multiplier], precision: 1)}×" : "—" %>
-              <%= render "wrapped/highlight_stat", label: "Devlog hours", value: number_with_precision(best[:hours], precision: 1) %>
+              <% [ [ "Ship stardust", wrapped_num(best[:stardust]) ],
+                   [ "Virality", wrapped_num(best[:virality]) ],
+                   [ "Multiplier", wrapped_multiplier(best[:multiplier]) ],
+                   [ "Devlog hours", wrapped_hours(best[:hours]) ] ].each do |label, value| %>
+                <%= render "wrapped/highlight_stat", label: label, value: value %>
+              <% end %>
             </div>
           </div>
         <% end %>
       <% end %>
 
       <% if (project = @wrapped.efficiency_project) %>
-        <%= render layout: "wrapped/slide", locals: { label: "Stardust per hour", id: "wrapped-efficiency" } do %>
-          <%= render "wrapped/slide_header", label: "Stardust per hour", id: "wrapped-efficiency", title: "Your most efficient ship", intro: "The project that turned devlog time into the most stardust per hour." %>
-
-          <div class="wrapped-page__highlight">
-            <p class="wrapped-page__highlight-label"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link" %></p>
-            <p class="wrapped-page__highlight-value wrapped-page__highlight-value--mint"><%= number_with_precision(project[:stardust_per_hour], precision: 1) %><span class="wrapped-page__highlight-unit">stardust / hour</span></p>
-            <div class="wrapped-page__highlight-stats wrapped-page__highlight-stats--three">
-              <%= render "wrapped/highlight_stat", label: "Time in this ship", value: "#{number_with_precision(project[:hours], precision: 1)}h" %>
-              <%= render "wrapped/highlight_stat", label: "Total stardust", value: number_with_delimiter(project[:total_stardust]) %>
-              <%= render "wrapped/highlight_stat", label: "Ship payout", value: number_with_delimiter(project[:stardust]) %>
-            </div>
-          </div>
+        <%= wrapped_slide "Stardust per hour", "efficiency", title: "Your most efficient ship", intro: "The project that turned devlog time into the most stardust per hour." do %>
+          <%= render "wrapped/highlight",
+                     label: wrapped_link(project),
+                     value: wrapped_hours(project[:stardust_per_hour]),
+                     unit: "stardust / hour",
+                     color: "mint",
+                     stats_size: "three",
+                     stats: [ [ "Time in this ship", "#{wrapped_hours(project[:hours])}h" ],
+                              [ "Total stardust", wrapped_num(project[:total_stardust]) ],
+                              [ "Ship payout", wrapped_num(project[:stardust]) ] ] %>
         <% end %>
       <% end %>
 
       <% if @wrapped.virality_projects.any? %>
-        <%= render layout: "wrapped/slide", locals: { label: "Virality", id: "wrapped-virality" } do %>
-          <%= render "wrapped/slide_header", label: "Virality", id: "wrapped-virality", title: "Virality wins", intro: "Projects that caught fire beyond the ship payout." %>
-
+        <%= wrapped_slide "Virality", "virality", title: "Virality wins", intro: "Projects that caught fire beyond the ship payout." do %>
           <div class="wrapped-page__virality-grid">
             <% @wrapped.virality_projects.each do |project| %>
               <article class="wrapped-page__virality-card">
                 <p class="wrapped-page__virality-card-label">Virality stardust</p>
-                <p class="wrapped-page__virality-card-value">
-                  <%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(project[:virality]) %>
-                </p>
-                <h3 class="wrapped-page__virality-card-title"><%= link_to project[:title], project_path(project[:id]), class: "wrapped-page__link wrapped-page__link--compact" %></h3>
+                <p class="wrapped-page__virality-card-value"><%= wrapped_stardust(project[:virality]) %></p>
+                <h3 class="wrapped-page__virality-card-title"><%= wrapped_link(project, :compact) %></h3>
               </article>
             <% end %>
           </div>
         <% end %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Votes", id: "wrapped-votes" } do %>
-        <%= render "wrapped/slide_header", label: "Votes", id: "wrapped-votes", title: "You rated the community" %>
-
-        <div class="wrapped-page__highlight">
-          <p class="wrapped-page__highlight-label">Ratings cast</p>
-          <p class="wrapped-page__highlight-value wrapped-page__highlight-value--blue"><%= number_with_delimiter(@wrapped.votes_cast) %></p>
-          <p class="wrapped-page__highlight-note">Every ship rating you contributed.</p>
+      <%= wrapped_slide "Votes", "votes", title: "You rated the community" do %>
+        <% verdict_card = capture do %>
           <div class="wrapped-page__verdict-card">
             <span class="wrapped-page__highlight-stat-label">Your voter verdict</span>
             <span class="wrapped-page__verdict wrapped-page__verdict--<%= @wrapped.verdict %>"><%= @wrapped.verdict.humanize %></span>
           </div>
-        </div>
-      <% end %>
-
-      <%= render layout: "wrapped/slide", locals: { label: "Reports", id: "wrapped-reports" } do %>
-        <%= render "wrapped/slide_header", label: "Reports", id: "wrapped-reports", title: "You helped keep things safe" %>
-
-        <div class="wrapped-page__highlight">
-          <p class="wrapped-page__highlight-label">Reports filed</p>
-          <p class="wrapped-page__highlight-value wrapped-page__highlight-value--lilac"><%= number_with_delimiter(@wrapped.reports_count) %></p>
-          <p class="wrapped-page__highlight-note">Projects you flagged for the review team to inspect.</p>
-        </div>
-      <% end %>
-
-      <%= render layout: "wrapped/slide", locals: { label: "Achievements", id: "wrapped-achievements" } do %>
-        <%= render "wrapped/slide_header", label: "Achievements", id: "wrapped-achievements", title: "#{pluralize(number_with_delimiter(@wrapped.achievements.size), 'achievement')} collected" %>
-
-        <% if @wrapped.achievements.any? %>
-          <ul class="wrapped-page__collection-list">
-            <% @wrapped.achievements.each do |achievement| %>
-              <li class="wrapped-page__collection-item">
-                <strong><%= achievement[:name] %></strong>
-                <span class="wrapped-page__collection-note"><%= achievement[:date]&.strftime("%b %d, %Y") %></span>
-              </li>
-            <% end %>
-          </ul>
-        <% else %>
-          <p class="wrapped-page__empty">Your collection starts here.</p>
         <% end %>
+        <%= render "wrapped/highlight",
+                   label: "Ratings cast",
+                   value: wrapped_num(@wrapped.votes_cast),
+                   color: "blue",
+                   note: "Every ship rating you contributed.",
+                   extra: verdict_card %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Missions", id: "wrapped-missions" } do %>
-        <%= render "wrapped/slide_header", label: "Missions", id: "wrapped-missions", title: "#{pluralize(number_with_delimiter(@wrapped.missions.size), 'mission')} completed" %>
-
-        <% if @wrapped.missions.any? %>
-          <ul class="wrapped-page__collection-list">
-            <% @wrapped.missions.each do |mission| %>
-              <li class="wrapped-page__collection-item"><strong><%= mission %></strong></li>
-            <% end %>
-          </ul>
-        <% else %>
-          <p class="wrapped-page__empty">No missions completed yet.</p>
-        <% end %>
+      <%= wrapped_slide "Reports", "reports", title: "You helped keep things safe" do %>
+        <%= render "wrapped/highlight",
+                   label: "Reports filed",
+                   value: wrapped_num(@wrapped.reports_count),
+                   color: "lilac",
+                   note: "Projects you flagged for the review team to inspect." %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Shop", id: "wrapped-shop" } do %>
-        <%= render "wrapped/slide_header", label: "Shop", id: "wrapped-shop", title: "Every order you placed", intro: "#{pluralize(number_with_delimiter(@wrapped.orders_count), 'order')} placed · #{number_with_delimiter(@wrapped.orders_spent)} spent" %>
-
-        <% if @wrapped.orders.any? %>
-          <div class="wrapped-page__table-wrap">
-            <table class="space-table wrapped-page__table">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Qty</th>
-                  <th>Status</th>
-                  <th>Cost</th>
-                  <th>Ordered</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% @wrapped.orders.each do |order| %>
-                  <tr>
-                    <td><%= order[:name] %></td>
-                    <td><%= order[:quantity] %></td>
-                    <td>
-                      <span class="wrapped-page__status wrapped-page__status--<%= order[:status].parameterize(separator: "_") %>"><%= order[:status] %></span>
-                    </td>
-                    <td><%= stardust_icon(extra_class: "wrapped-page__stardust-icon") %><%= number_with_delimiter(order[:amount]) %></td>
-                    <td class="space-table__muted"><%= order[:date]&.strftime("%b %d, %Y") %></td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        <% else %>
-          <p class="wrapped-page__empty">No shop orders yet. Treat yourself to something from the shop.</p>
-        <% end %>
+      <%= wrapped_slide "Achievements", "achievements", title: "#{pluralize(wrapped_num(@wrapped.achievements.size), 'achievement')} collected" do %>
+        <%= render "wrapped/collection",
+                   items: @wrapped.achievements.map { |a| [ tag.strong(a[:name]), wrapped_date(a[:date]) ] },
+                   empty: "Your collection starts here." %>
       <% end %>
 
-      <%= render layout: "wrapped/slide", locals: { label: "Finale", id: "wrapped-bento", variant: "finale" } do %>
-        <%
-          download_action = render ActionButtonComponent.new(
-            text: "Download bento",
-            variant: :primary,
-            size: :small,
-            surface: :dark,
-            type: :button,
-            data: {
-              wrapped_slides_target: "downloadButton",
-              action: "click->wrapped-slides#downloadBento"
-            }
-          )
-        %>
-        <%= render "wrapped/slide_header", label: "Finale", id: "wrapped-bento", title: "Your Stardance, in one glance", action: download_action %>
+      <%= wrapped_slide "Missions", "missions", title: "#{pluralize(wrapped_num(@wrapped.missions.size), 'mission')} completed" do %>
+        <%= render "wrapped/collection",
+                   items: @wrapped.missions.map { |m| [ tag.strong(m) ] },
+                   empty: "No missions completed yet." %>
+      <% end %>
 
+      <%= wrapped_slide "Shop", "shop", title: "Every order you placed",
+                        intro: "#{pluralize(wrapped_num(@wrapped.orders_count), 'order')} placed · #{wrapped_num(@wrapped.orders_spent)} spent" do %>
+        <%= render "wrapped/table",
+                   headers: [ "Item", "Qty", "Status", "Cost", "Ordered" ],
+                   muted_col: 4,
+                   rows: @wrapped.orders.map { |o|
+                     [ o[:name], o[:quantity],
+                       tag.span(o[:status], class: "wrapped-page__status wrapped-page__status--#{o[:status].parameterize(separator: "_")}"),
+                       wrapped_stardust(o[:amount]), wrapped_date(o[:date]) ]
+                   },
+                   empty: "No shop orders yet. Treat yourself to something from the shop." %>
+      <% end %>
+
+      <% download_action = render ActionButtonComponent.new(
+           text: "Download bento", variant: :primary, size: :small, surface: :dark, type: :button,
+           data: { wrapped_slides_target: "downloadButton", action: "click->wrapped-slides#downloadBento" }
+         ) %>
+      <%= wrapped_slide "Finale", "bento", variant: "finale", title: "Your Stardance, in one glance", action: download_action do %>
         <% bento_cells = [
-             [ "Stardust earned", safe_join([ stardust_icon(extra_class: "wrapped-page__stardust-icon"), number_with_delimiter(@wrapped.total_earned) ]), "feature" ],
-             [ "Biggest haul", @wrapped.biggest_haul ? "+#{number_with_delimiter(@wrapped.biggest_haul[:amount])}" : "—" ],
-             [ "Stardust spent", number_with_delimiter(@wrapped.total_spent) ],
-             [ "Projects shipped", number_with_delimiter(@wrapped.shipped_projects.size) ],
-             [ "Devlog hours", number_with_precision(@wrapped.total_devlog_hours, precision: 1) ],
-             [ "Longest streak", pluralize(number_with_delimiter(@wrapped.streak[:longest]), "day") ],
-             [ "Super Stars", number_with_delimiter(@wrapped.superstars.size) ],
-             [ "Orders placed", number_with_delimiter(@wrapped.orders_count) ],
-             [ "Ratings cast", number_with_delimiter(@wrapped.votes_cast) ],
-             [ "Achievements", number_with_delimiter(@wrapped.achievements.size) ],
-             [ "Missions done", number_with_delimiter(@wrapped.missions.size) ]
+             [ "Stardust earned", wrapped_stardust(@wrapped.total_earned), "feature" ],
+             [ "Biggest haul", @wrapped.biggest_haul ? "+#{wrapped_num(@wrapped.biggest_haul[:amount])}" : "—" ],
+             [ "Stardust spent", wrapped_num(@wrapped.total_spent) ],
+             [ "Projects shipped", wrapped_num(@wrapped.shipped_projects.size) ],
+             [ "Devlog hours", wrapped_hours(@wrapped.total_devlog_hours) ],
+             [ "Longest streak", pluralize(wrapped_num(@wrapped.streak[:longest]), "day") ],
+             [ "Super Stars", wrapped_num(@wrapped.superstars.size) ],
+             [ "Orders placed", wrapped_num(@wrapped.orders_count) ],
+             [ "Ratings cast", wrapped_num(@wrapped.votes_cast) ],
+             [ "Achievements", wrapped_num(@wrapped.achievements.size) ],
+             [ "Missions done", wrapped_num(@wrapped.missions.size) ]
            ] %>
         <ul class="wrapped-page__bento" data-wrapped-slides-target="bento">
           <% bento_cells.each do |label, value, variant| %>
@@ -475,15 +321,13 @@
           <% end %>
           <li class="wrapped-page__bento-cell wrapped-page__bento-cell--activity"
               data-wrapped-bento-activity="true"
-              data-wrapped-bento-summary="<%= pluralize(activity[:active_days], "active day") %> · <%= distance_of_time_in_words(activity[:total_seconds]) %> coded"
+              data-wrapped-bento-summary="<%= wrapped_activity_summary(activity) %>"
               data-wrapped-bento-days="<%= activity[:days].map { |day| { level: day[:level], sticky: day[:sticky] } }.to_json %>">
             <span class="wrapped-page__bento-label">Daily activity · June–October</span>
-            <span class="wrapped-page__activity-summary"><%= pluralize(activity[:active_days], "active day") %> · <%= distance_of_time_in_words(activity[:total_seconds]) %> coded</span>
+            <span class="wrapped-page__activity-summary"><%= wrapped_activity_summary(activity) %></span>
             <div class="wrapped-page__activity-scroll">
               <div class="wrapped-page__activity-graph" aria-hidden="true">
-                <% activity[:days].each do |day| %>
-                  <span class="wrapped-page__activity-day wrapped-page__activity-day--level-<%= day[:level] %><%= " wrapped-page__activity-day--sticky" if day[:sticky] %>"></span>
-                <% end %>
+                <%= wrapped_activity_days(activity[:days]) %>
               </div>
             </div>
           </li>
@@ -492,20 +336,7 @@
     </div>
 
     <nav class="wrapped-page__navigation" aria-label="Stardance Wrapped slideshow navigation">
-      <div class="wrapped-page__nav-button">
-        <%= render ActionButtonComponent.new(
-              text: "Previous",
-              variant: :secondary,
-              size: :small,
-              surface: :dark,
-              type: :button,
-              leading_icon: "icons/right-arrow.svg",
-              disabled: true,
-              class: "wrapped-page__nav-action",
-              data: { wrapped_slides_target: "previous", action: "click->wrapped-slides#previous" },
-              aria: { label: "Previous slide" }
-            ) %>
-      </div>
+      <%= wrapped_nav_button :previous, variant: :secondary, leading_icon: "icons/right-arrow.svg", disabled: true %>
 
       <div class="wrapped-page__dots" role="group" aria-label="Choose a slide">
         <% slide_labels.each_with_index do |label, index| %>
@@ -519,19 +350,7 @@
         <% end %>
       </div>
 
-      <div class="wrapped-page__nav-button wrapped-page__nav-button--next">
-        <%= render ActionButtonComponent.new(
-              text: "Next",
-              variant: :primary,
-              size: :small,
-              surface: :dark,
-              type: :button,
-              icon: "icons/right-arrow.svg",
-              class: "wrapped-page__nav-action",
-              data: { wrapped_slides_target: "next", action: "click->wrapped-slides#next" },
-              aria: { label: "Next slide" }
-            ) %>
-      </div>
+      <%= wrapped_nav_button :next, variant: :primary, icon: "icons/right-arrow.svg" %>
     </nav>
   </main>
 

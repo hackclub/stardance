@@ -1,75 +1,45 @@
-// Renders the Wrapped "Finale" bento grid into a PNG and triggers a browser
-// download. Extracted from wrapped_slides_controller so the slide controller
-// stays focused on deck state; everything here is pure canvas drawing plus a
-// couple of DOM reads (the bento cell markup and the CSS custom properties).
 const WIDTH = 960;
 const PADDING = 48;
-const GAP = 18;
-const COLS = 3;
-const SMALL_HEIGHT = 104;
-const HEADER_HEIGHT = 140;
 
-function roundRect(ctx, x, y, width, height, radius) {
+const font = (weight, px) => `${weight} ${px}px "Exo 2", sans-serif`;
+
+const roundRect = (ctx, x, y, w, h, r) => {
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + width, y, x + width, y + height, radius);
-  ctx.arcTo(x + width, y + height, x, y + height, radius);
-  ctx.arcTo(x, y + height, x, y, radius);
-  ctx.arcTo(x, y, x + width, y, radius);
-  ctx.closePath();
-}
+  ctx.roundRect(x, y, w, h, r);
+};
 
-function fitText(ctx, text, x, y, maxWidth) {
-  let value = String(text);
+function text(ctx, value, x, y, fill, f, maxWidth = Infinity) {
+  ctx.fillStyle = fill;
+  ctx.font = f;
+  value = String(value);
   while (ctx.measureText(value).width > maxWidth && value.length > 1) {
     value = `${value.slice(0, -2)}…`;
   }
   ctx.fillText(value, x, y);
 }
 
-function drawActivityGraph(ctx, activity, x, y, width, height, palette) {
-  roundRect(ctx, x, y, width, height, 24);
-  ctx.fillStyle = palette.surface;
-  ctx.fill();
-  ctx.strokeStyle = palette.mint;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+function drawActivity(ctx, { x, y, w, h, label, summary, days }, p) {
+  text(ctx, label.toUpperCase(), x + 24, y + 36, p.offWhite, font(700, 16));
+  text(ctx, summary, x + 24, y + 62, p.offWhite, font(500, 16));
+  if (!days?.length) return;
 
-  ctx.fillStyle = palette.offWhite;
-  ctx.font = '700 16px "Exo 2", sans-serif';
-  ctx.fillText(activity.label.toUpperCase(), x + 24, y + 36);
-  ctx.font = '500 16px "Exo 2", sans-serif';
-  ctx.fillText(activity.summary, x + 24, y + 62);
-
-  const days = activity.days || [];
-  if (days.length === 0) return;
-
-  const columns = Math.ceil(days.length / 7);
+  const cols = Math.ceil(days.length / 7);
   const gap = 4;
-  const maxWidth = (width - 48 - (columns - 1) * gap) / columns;
-  const maxHeight = (height - 92 - 6 * gap) / 7;
-  const size = Math.max(3, Math.min(14, maxWidth, maxHeight));
-  const graphWidth = columns * size + (columns - 1) * gap;
-  const startX = x + (width - graphWidth) / 2;
-  const startY = y + 82;
-  const colors = [
-    palette.bg,
-    palette.blueSoft,
-    palette.blue,
-    palette.mint,
-    palette.yellow,
-  ];
+  const size = Math.max(
+    3,
+    Math.min(14, (w - 48 - (cols - 1) * gap) / cols, (h - 92 - 6 * gap) / 7),
+  );
+  const startX = x + (w - (cols * size + (cols - 1) * gap)) / 2;
+  const levels = [p.bg, p.blueSoft, p.blue, p.mint, p.yellow];
 
-  days.forEach((day, index) => {
-    const column = Math.floor(index / 7);
-    const row = index % 7;
-    const dayX = startX + column * (size + gap);
-    const dayY = startY + row * (size + gap);
-    roundRect(ctx, dayX, dayY, size, size, Math.min(2, size / 2));
-    ctx.fillStyle = colors[day.level] || colors[0];
+  days.forEach((day, i) => {
+    const dx = startX + Math.floor(i / 7) * (size + gap);
+    const dy = y + 82 + (i % 7) * (size + gap);
+    roundRect(ctx, dx, dy, size, size, Math.min(2, size / 2));
+    ctx.fillStyle = levels[day.level] || levels[0];
     ctx.fill();
     if (day.sticky) {
-      ctx.strokeStyle = palette.lilac;
+      ctx.strokeStyle = p.lilac;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -77,65 +47,56 @@ function drawActivityGraph(ctx, activity, x, y, width, height, palette) {
 }
 
 function readCells(bentoElement) {
+  const read = (cell, selector) =>
+    cell.querySelector(selector)?.textContent.trim() || "";
+
   return Array.from(
     bentoElement.querySelectorAll(".wrapped-page__bento-cell"),
   ).map((cell) => {
-    const valueNode = cell.querySelector(".wrapped-page__bento-value");
-    const labelNode = cell.querySelector(".wrapped-page__bento-label");
     const activity = cell.hasAttribute("data-wrapped-bento-activity");
     return {
-      label: labelNode?.textContent?.trim() || "",
-      value: valueNode?.textContent?.trim() || "",
+      label: read(cell, ".wrapped-page__bento-label"),
+      value: read(cell, ".wrapped-page__bento-value"),
       feature: cell.classList.contains("wrapped-page__bento-cell--feature"),
-      activity: activity,
+      activity,
       summary: activity ? cell.dataset.wrappedBentoSummary || "" : "",
       days: activity ? JSON.parse(cell.dataset.wrappedBentoDays || "[]") : [],
     };
   });
 }
 
-// Lays the non-activity cells into a fixed 3-column grid (the activity cell
-// reserves the bottom-right 2×2 slot up front, mirroring the CSS grid).
-function layoutCells(cells, rows) {
-  const positions = [];
-  const occupied = Array.from({ length: rows }, () => Array(COLS).fill(false));
-  const cellWidth = (WIDTH - PADDING * 2 - GAP * (COLS - 1)) / COLS;
+function layoutCells(cells) {
+  const gap = 18;
+  const cols = 3;
+  const rowH = 104;
+  const top = PADDING + 140;
+  const rows = Math.ceil((cells.filter((c) => !c.activity).length + 4) / cols);
+  const colW = (WIDTH - PADDING * 2 - gap * (cols - 1)) / cols;
 
-  const place = (cell, index) => {
-    const spanCols = cell.activity ? 2 : 1;
-    const spanRows = cell.activity ? 2 : 1;
-    for (let r = cell.activity ? rows - spanRows : 0; r < rows; r += 1) {
-      for (let c = cell.activity ? COLS - spanCols : 0; c < COLS; c += 1) {
-        let fits = true;
-        for (let rr = r; rr < r + spanRows; rr += 1) {
-          for (let cc = c; cc < c + spanCols; cc += 1) {
-            if (rr >= rows || cc >= COLS || occupied[rr][cc]) fits = false;
-          }
-        }
-        if (!fits) continue;
-        for (let rr = r; rr < r + spanRows; rr += 1) {
-          for (let cc = c; cc < c + spanCols; cc += 1)
-            occupied[rr][cc] = true;
-        }
-        positions[index] = {
-          ...cell,
-          x: PADDING + c * (cellWidth + GAP),
-          y: PADDING + HEADER_HEIGHT + r * (SMALL_HEIGHT + GAP),
-          w: cellWidth * spanCols + GAP * (spanCols - 1),
-          h: SMALL_HEIGHT * spanRows + GAP * (spanRows - 1),
-        };
-        return;
-      }
-    }
-  };
-
-  const activityIndex = cells.findIndex((cell) => cell.activity);
-  if (activityIndex >= 0) place(cells[activityIndex], activityIndex);
-  cells.forEach((cell, index) => {
-    if (!cell.activity) place(cell, index);
+  const box = (c, r, span = 1) => ({
+    x: PADDING + c * (colW + gap),
+    y: top + r * (rowH + gap),
+    w: colW * span + gap * (span - 1),
+    h: rowH * span + gap * (span - 1),
   });
 
-  return positions;
+  const activity = cells.find((c) => c.activity);
+  const slots = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (!activity || r < rows - 2 || c < cols - 2) slots.push(box(c, r));
+    }
+  }
+
+  let next = 0;
+  const positions = cells.map((cell) => {
+    if (!cell.activity) return { ...cell, ...slots[next++] };
+    return cell === activity
+      ? { ...cell, ...box(cols - 2, rows - 2, 2) }
+      : null;
+  });
+
+  return { positions, height: top + PADDING + rows * rowH + (rows - 1) * gap };
 }
 
 function paletteFrom(css) {
@@ -156,100 +117,68 @@ function paletteFrom(css) {
   };
 }
 
-function drawCells(ctx, positions, palette) {
-  positions.forEach((cell, index) => {
+function drawCells(ctx, positions, p) {
+  positions.forEach((cell, i) => {
     if (!cell) return;
-    if (cell.activity) {
-      drawActivityGraph(ctx, cell, cell.x, cell.y, cell.w, cell.h, palette);
-      return;
-    }
+    const { x, y, w, h, activity, feature } = cell;
 
-    const accent = cell.feature
-      ? palette.mint
-      : index % 4 === 2
-        ? palette.lilac
-        : palette.muted;
-    const fill =
-      cell.feature || index % 3 === 1 ? palette.surfaceAlt : palette.surface;
-    roundRect(ctx, cell.x, cell.y, cell.w, cell.h, 24);
-    ctx.fillStyle = fill;
+    roundRect(ctx, x, y, w, h, 24);
+    ctx.fillStyle =
+      !activity && (feature || i % 3 === 1) ? p.surfaceAlt : p.surface;
     ctx.fill();
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle =
+      activity || feature ? p.mint : i % 4 === 2 ? p.lilac : p.muted;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = palette.offWhite;
-    ctx.font = '700 14px "Exo 2", sans-serif';
-    ctx.fillText(cell.label.toUpperCase(), cell.x + 24, cell.y + 30);
-
-    ctx.font = `700 ${cell.feature ? 34 : 30}px "Exo 2", sans-serif`;
-    fitText(ctx, cell.value, cell.x + 24, cell.y + 71, cell.w - 48);
+    if (activity) {
+      drawActivity(ctx, cell, p);
+    } else {
+      text(ctx, cell.label.toUpperCase(), x + 24, y + 30, p.offWhite, font(700, 14));
+      text(ctx, cell.value, x + 24, y + 71, p.offWhite, font(700, feature ? 34 : 30), w - 48);
+    }
   });
 }
 
 export async function downloadBento(bentoElement) {
-  if (document.fonts) {
-    await document.fonts.load('700 18px "Exo 2"');
-    await document.fonts.load('500 18px "Exo 2"');
-  }
+  await Promise.all(
+    [700, 500].map((weight) => document.fonts?.load(font(weight, 18))),
+  );
 
-  const cells = readCells(bentoElement);
-  const normalCount = cells.filter((cell) => !cell.activity).length;
-  const rows = Math.ceil((normalCount + 4) / COLS);
-  const gridHeight = rows * SMALL_HEIGHT + (rows - 1) * GAP;
-  const height = PADDING * 2 + HEADER_HEIGHT + gridHeight;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = height;
+  const { positions, height } = layoutCells(readCells(bentoElement));
+  const canvas = Object.assign(document.createElement("canvas"), {
+    width: WIDTH,
+    height,
+  });
   const ctx = canvas.getContext("2d");
-  const palette = paletteFrom(getComputedStyle(document.documentElement));
+  const p = paletteFrom(getComputedStyle(document.documentElement));
 
-  ctx.fillStyle = palette.bg;
+  ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  const glow = ctx.createRadialGradient(
-    WIDTH * 0.8,
-    0,
-    40,
-    WIDTH * 0.8,
-    0,
-    420,
-  );
-  glow.addColorStop(0, palette.lilacSoft);
-  glow.addColorStop(1, palette.bg);
+  const glow = ctx.createRadialGradient(WIDTH * 0.8, 0, 40, WIDTH * 0.8, 0, 420);
+  glow.addColorStop(0, p.lilacSoft);
+  glow.addColorStop(1, p.bg);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  ctx.fillStyle = palette.lilac;
-  ctx.font = '700 18px "Exo 2", sans-serif';
-  ctx.fillText("STARDANCE WRAPPED", PADDING, PADDING + 16);
+  text(ctx, "STARDANCE WRAPPED", PADDING, PADDING + 16, p.lilac, font(700, 18));
+  text(ctx, "Your Stardance, in one glance", PADDING, PADDING + 70, p.offWhite, font(700, 52));
+  const name = document.querySelector(".wrapped-page__deck-name")?.textContent?.trim();
+  if (name) text(ctx, name, PADDING, PADDING + 110, p.textMuted, font(500, 24));
 
-  ctx.fillStyle = palette.offWhite;
-  ctx.font = '700 52px "Exo 2", sans-serif';
-  ctx.fillText("Your Stardance, in one glance", PADDING, PADDING + 70);
-
-  const displayName = document
-    .querySelector(".wrapped-page__deck-name")
-    ?.textContent?.trim();
-  if (displayName) {
-    ctx.fillStyle = palette.textMuted;
-    ctx.font = '500 24px "Exo 2", sans-serif';
-    ctx.fillText(displayName, PADDING, PADDING + 110);
-  }
-
-  drawCells(ctx, layoutCells(cells, rows), palette);
+  drawCells(ctx, positions, p);
 
   const blob = await new Promise((resolve) =>
     canvas.toBlob(resolve, "image/png"),
   );
   if (!blob) return;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "stardance-wrapped-bento.png";
+  const link = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(blob),
+    download: "stardance-wrapped-bento.png",
+  });
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }

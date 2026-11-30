@@ -1,0 +1,15 @@
+<%# locals: (label:, value:, color: nil, unit: nil, note: nil, title: nil, stats: [], stats_size: nil, extra: nil) %>
+<div class="wrapped-page__highlight">
+  <p class="wrapped-page__highlight-label"><%= label %></p>
+  <% if title %><h3 class="wrapped-page__highlight-title"><%= title %></h3><% end %>
+  <p class="<%= class_names("wrapped-page__highlight-value", "wrapped-page__highlight-value--#{color}" => color) %>"><%= value %><% if unit %><span class="wrapped-page__highlight-unit"><%= unit %></span><% end %></p>
+  <% if note %><p class="wrapped-page__highlight-note"><%= note %></p><% end %>
+  <% if stats.any? %>
+    <div class="<%= class_names("wrapped-page__highlight-stats", "wrapped-page__highlight-stats--#{stats_size}" => stats_size) %>">
+      <% stats.each do |stat_label, stat_value, small| %>
+        <%= render "wrapped/highlight_stat", label: stat_label, value: stat_value, small: small %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= extra %>
+</div>

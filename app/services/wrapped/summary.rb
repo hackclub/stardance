@@ -5,10 +5,10 @@
 # matched back to their projects through the ship event's post.
 class Wrapped::Summary
   ORDER_TYPE = "ShopOrder"
-  CACHE_KEY = "wrapped/summary/v1".freeze
+  CACHE_KEY = "wrapped/summary/v1"
   CACHE_TTL = 30.minutes
   CACHE_RACE_TTL = 10.seconds
-  LEADERBOARD_CACHE_KEY = "wrapped/leaderboard/v1".freeze
+  LEADERBOARD_CACHE_KEY = "wrapped/leaderboard/v1"
   LEADERBOARD_CACHE_TTL = 10.minutes
   PROJECT_FIELDS = %i[id title shipped_at ship_status duration_seconds marked_fire_at].freeze
 
@@ -22,35 +22,31 @@ class Wrapped::Summary
     @user = user
   end
 
-  def total_earned = payload[:total_earned]
-
-  def total_spent = payload[:total_spent]
-
-  def balance = payload[:balance]
-
-  def categories = payload[:categories]
-
-  def biggest_haul = payload[:biggest_haul]
-
-  def streak = payload[:streak]
+  # Straight reads from the cached payload.
+  %i[
+    total_earned total_spent balance categories biggest_haul streak orders
+    orders_spent reports_count votes_cast verdict achievements missions leaderboard
+  ].each do |key|
+    define_method(key) { payload[key] }
+  end
 
   def activity_graph
     @activity_graph ||= begin
-      dates = StreakActivity::CALENDAR_FIRST_MONTH.beginning_of_week(:sunday)..StreakActivity::CALENDAR_LAST_MONTH.end_of_month.end_of_week(:sunday)
-      records_by_date = activity_records.index_by { |record| record[:date] }
-      completed = completed_dates
+      first = StreakActivity::CALENDAR_FIRST_MONTH.beginning_of_week(:sunday)
+      last = StreakActivity::CALENDAR_LAST_MONTH.end_of_month.end_of_week(:sunday)
+      by_date = activity_records.index_by { |record| record[:date] }
 
       {
         active_days: activity_records.count { |record| record[:seconds].positive? || record[:completed] },
         total_seconds: activity_records.sum { |record| record[:seconds] },
-        days: dates.map do |date|
-          record = records_by_date[date]
+        days: (first..last).map do |date|
+          record = by_date[date]
           {
             date: date,
             seconds: record&.dig(:seconds) || 0,
             level: activity_level(record),
             sticky: sticky_run?(date),
-            completed: completed.include?(date)
+            completed: completed_dates.include?(date)
           }
         end
       }
@@ -60,41 +56,34 @@ class Wrapped::Summary
   # A single source of truth for the deck: the view uses this for the dots and
   # the slide partial uses it to number itself.
   def slide_labels
-    @slide_labels ||= begin
-      labels = [ "Intro", "Earned", "Spent" ]
-      labels << "Biggest purchase" if biggest_purchase
-      labels.concat([ "Devlogs", "Devlog breakdown" ])
-      labels << "Most time" if most_time_project
-      labels << "Streaks"
-      labels << "Leaderboard" if leaderboard[:rank]
-      labels << "Projects"
-      labels << "Super Stars" if superstars.any?
-      labels << "Best ship" if best_project
-      labels << "Stardust per hour" if efficiency_project
-      labels << "Virality" if virality_projects.any?
-      labels.concat([ "Votes", "Reports", "Achievements", "Missions", "Shop", "Finale" ])
-      labels
-    end
+    @slide_labels ||= [
+      "Intro", "Earned", "Spent",
+      ("Biggest purchase" if biggest_purchase),
+      "Devlogs", "Devlog breakdown",
+      ("Most time" if most_time_project),
+      "Streaks",
+      ("Leaderboard" if leaderboard[:rank]),
+      "Projects",
+      ("Super Stars" if superstars.any?),
+      ("Best ship" if best_project),
+      ("Stardust per hour" if efficiency_project),
+      ("Virality" if virality_projects.any?),
+      "Votes", "Reports", "Achievements", "Missions", "Shop", "Finale"
+    ].compact
   end
 
-  # 1-based deck position of a slide, used by the slide/slide-header partials
-  # to number themselves. Looked up from a hash so 18 slides don't rescan the
-  # labels array twice apiece.
+  # 1-based deck position of a slide, looked up from a hash so 18 slides don't
+  # rescan the labels array twice apiece.
   def slide_number(label)
     @slide_numbers ||= slide_labels.each_with_index.to_h
     @slide_numbers.fetch(label) + 1
   end
 
   def devlog_projects
-    @devlog_projects ||= begin
-      titles = project_records.to_h { |project| [ project[:id], project[:title] ] }
-      payload[:devlog_stats].filter_map do |project_id, stats|
-        title = titles[project_id]
-        next unless title
-
-        { id: project_id, title: title, count: stats[:count], hours: stats[:hours] }
-      end.sort_by { |project| [ -project[:count], -project[:hours], project[:title] ] }
-    end
+    @devlog_projects ||= payload[:devlog_stats].filter_map do |project_id, stats|
+      title = project_titles[project_id]
+      { id: project_id, title: title, count: stats[:count], hours: stats[:hours] } if title
+    end.sort_by { |project| [ -project[:count], -project[:hours], project[:title] ] }
   end
 
   def total_devlogs = devlog_projects.sum { |project| project[:count] }
@@ -107,30 +96,26 @@ class Wrapped::Summary
   end
 
   def shipped_projects
-    @shipped_projects ||= begin
-      payouts = payload[:ship_payouts]
-      virality = payload[:virality]
+    @shipped_projects ||= project_records.filter_map do |project|
+      next unless project[:shipped_at].present? || (project[:ship_status].present? && project[:ship_status] != "draft")
 
-      project_records.filter_map do |project|
-        next unless project[:shipped_at].present? || (project[:ship_status].present? && project[:ship_status] != "draft")
+      payout = payload[:ship_payouts].fetch(project[:id], {})
+      ship_stardust = payout[:stardust] || 0
+      virality = payload[:virality].fetch(project[:id], 0)
+      total = ship_stardust + virality
+      hours = project[:duration_seconds].to_f / 1.hour
 
-        payout = payouts.fetch(project[:id], {})
-        virality_amount = virality.fetch(project[:id], 0)
-        ship_stardust = payout[:stardust] || 0
-        hours = project[:duration_seconds].to_f / 1.hour
-        total_stardust = ship_stardust + virality_amount
-        {
-          id: project[:id],
-          title: project[:title],
-          hours: hours,
-          stardust: ship_stardust,
-          virality: virality_amount,
-          total_stardust: total_stardust,
-          stardust_per_hour: hours.positive? ? total_stardust.to_f / hours : nil,
-          multiplier: payout[:multiplier]
-        }
-      end.sort_by { |project| [ -project[:total_stardust], -project[:stardust], project[:title] ] }
-    end
+      {
+        id: project[:id],
+        title: project[:title],
+        hours: hours,
+        stardust: ship_stardust,
+        virality: virality,
+        total_stardust: total,
+        stardust_per_hour: hours.positive? ? total.to_f / hours : nil,
+        multiplier: payout[:multiplier]
+      }
+    end.sort_by { |project| [ -project[:total_stardust], -project[:stardust], project[:title] ] }
   end
 
   def total_hours = shipped_projects.sum { |project| project[:hours] }
@@ -154,39 +139,17 @@ class Wrapped::Summary
   end
 
   def virality_projects
-    @virality_projects ||= begin
-      virality = payload[:virality]
-      return [] if virality.empty?
-
-      titles = project_records.to_h { |project| [ project[:id], project[:title] ] }
-      virality.filter_map do |project_id, amount|
-        title = titles[project_id]
-        { id: project_id, title: title, virality: amount } if title
-      end.sort_by { |project| [ -project[:virality], project[:title] ] }
-    end
+    @virality_projects ||= payload[:virality].filter_map do |project_id, amount|
+      title = project_titles[project_id]
+      { id: project_id, title: title, virality: amount } if title
+    end.sort_by { |project| [ -project[:virality], project[:title] ] }
   end
-
-  def orders = payload[:orders]
 
   def orders_count = orders.size
 
   def biggest_purchase
     @biggest_purchase ||= orders.select { |order| order[:amount].to_f.positive? }.max_by { |order| order[:amount].to_f }
   end
-
-  def orders_spent = payload[:orders_spent]
-
-  def reports_count = payload[:reports_count]
-
-  def votes_cast = payload[:votes_cast]
-
-  def verdict = payload[:verdict]
-
-  def achievements = payload[:achievements]
-
-  def missions = payload[:missions]
-
-  def leaderboard = payload[:leaderboard]
 
   private
 
@@ -201,9 +164,7 @@ class Wrapped::Summary
   def build_payload
     ledger = load_ledger_totals
     totals = Hash.new(0)
-    ledger.each do |type, amounts|
-      next if LedgerEntry::REFUND_LEDGERABLE_TYPES.include?(type)
-
+    ledger.except(*LedgerEntry::REFUND_LEDGERABLE_TYPES).each do |type, amounts|
       totals[LedgerEntry.category_key_for(type)] += amounts[:earned]
     end
     categories = totals.map { |key, amount| { key: key, label: CATEGORY_LABELS.fetch(key), amount: amount } }
@@ -238,12 +199,34 @@ class Wrapped::Summary
 
   def sticky_runs = payload[:sticky_runs]
 
-  def sticky_run?(date)
-    sticky_runs.any? { |run| (run[:started_on]..run[:last_date]).cover?(date) }
+  def sticky_run?(date, runs = sticky_runs)
+    runs.any? { |run| (run[:started_on]..run[:last_date]).cover?(date) }
   end
 
   def completed_dates
-    @completed_dates ||= activity_records.select { |record| record[:completed] }.map { |record| record[:date] }.to_set
+    @completed_dates ||= activity_records.select { |record| record[:completed] }.to_set { |record| record[:date] }
+  end
+
+  # Project already has a default scope that excludes soft-deleted rows, and
+  # only these six columns are used by the recap.
+  def project_records
+    @project_records ||= user.projects.pluck(*PROJECT_FIELDS).map { |values| PROJECT_FIELDS.zip(values).to_h }
+  end
+
+  def project_titles
+    @project_titles ||= project_records.to_h { |project| [ project[:id], project[:title] ] }
+  end
+
+  def activity_level(record)
+    return 0 unless record
+
+    seconds = record[:seconds]
+    if seconds >= 2.hours then 4
+    elsif seconds >= 1.hour then 3
+    elsif record[:completed] then 2
+    elsif seconds.positive? then 1
+    else 0
+    end
   end
 
   def load_activity_records
@@ -272,41 +255,24 @@ class Wrapped::Summary
       current: user.current_streak.to_i,
       longest: user.longest_streak.to_i,
       sticky_runs: runs.size,
-      sticky_days: completed.count { |date| runs.any? { |run| (run[:started_on]..run[:last_date]).cover?(date) } },
+      sticky_days: completed.count { |date| sticky_run?(date, runs) },
       claimed_stickers: runs.sum { |run| run[:claims] }
     }
-  end
-
-  def activity_level(record)
-    return 0 unless record
-    return 4 if record[:seconds] >= 2.hours
-    return 3 if record[:seconds] >= 1.hour
-    return 2 if record[:completed]
-    return 1 if record[:seconds].positive?
-
-    0
-  end
-
-  # Project already has a default scope that excludes soft-deleted rows, and
-  # only these six columns are used by the recap.
-  def project_records
-    @project_records ||= user.projects.pluck(*PROJECT_FIELDS).map { |values| PROJECT_FIELDS.zip(values).to_h }
   end
 
   # Earnings, total spend and shop spend all come from two grouped sums.
   def load_ledger_totals
     earned = user.ledger_entries.where("amount > 0").group(:ledgerable_type).sum(:amount)
-    spent = user.ledger_entries.where("amount < 0").group(:ledgerable_type)
-                .sum(:amount).transform_values { |amount| -amount }
+    spent = user.ledger_entries.where("amount < 0").group(:ledgerable_type).sum(:amount)
 
     (earned.keys | spent.keys).to_h do |type|
-      [ type, { earned: earned.fetch(type, 0).to_i, spent: spent.fetch(type, 0).to_i } ]
+      [ type, { earned: earned.fetch(type, 0).to_i, spent: -spent.fetch(type, 0).to_i } ]
     end
   end
 
   def load_biggest_haul
     entry = user.ledger_entries.earnings.order(amount: :desc).first
-    return nil unless entry
+    return unless entry
 
     {
       amount: entry.amount,
@@ -320,11 +286,7 @@ class Wrapped::Summary
     earned = user.achievements.order(earned_at: :desc).to_a
     matches = earned.index_with { |record| Mission::AchievementProxy::SLUG_RE.match(record.achievement_slug.to_s) }
     mission_slugs = matches.values.filter_map { |match| match&.[](:mission_slug) }.uniq
-    missions_by_slug = if mission_slugs.any?
-      Mission.with_deleted.where(slug: mission_slugs).index_by(&:slug)
-    else
-      {}
-    end
+    missions_by_slug = mission_slugs.any? ? Mission.with_deleted.where(slug: mission_slugs).index_by(&:slug) : {}
 
     earned.filter_map do |record|
       achievement = resolve_achievement(record, matches[record], missions_by_slug)
@@ -345,22 +307,17 @@ class Wrapped::Summary
   def load_leaderboard
     scope = User.on_leaderboard
     global = Rails.cache.fetch(LEADERBOARD_CACHE_KEY, expires_in: LEADERBOARD_CACHE_TTL, race_condition_ttl: CACHE_RACE_TTL) do
+      top = scope.top_by_total_earned(3).pluck(:id, :display_name, :approx_total_earned)
       {
         total: scope.count,
-        top_users: scope.top_by_total_earned(3).pluck(:id, :display_name, :approx_total_earned).map do |id, name, earned|
-          { id: id, name: name, earned: earned.to_i }
-        end
+        top_users: top.map { |id, name, earned| { id: id, name: name, earned: earned.to_i } }
       }
     end
     global.merge(rank: scope.exists?(user.id) ? scope.total_earned_rank_for(user) : nil)
   end
 
   def load_orders
-    user.shop_orders
-        .worth_counting
-        .includes(:shop_item)
-        .order(created_at: :desc)
-        .map do |order|
+    user.shop_orders.worth_counting.includes(:shop_item).order(created_at: :desc).map do |order|
       {
         name: order.shop_item&.name || "Shop item",
         quantity: order.quantity,
@@ -378,8 +335,8 @@ class Wrapped::Summary
     counts = posts.group("posts.project_id").count
     seconds = posts.group("posts.project_id").sum("post_devlogs.duration_seconds")
 
-    counts.keys.to_h do |project_id|
-      [ project_id, { count: counts[project_id].to_i, hours: seconds.fetch(project_id, 0).to_f / 1.hour } ]
+    counts.to_h do |project_id, count|
+      [ project_id, { count: count.to_i, hours: seconds.fetch(project_id, 0).to_f / 1.hour } ]
     end
   end
 
@@ -387,19 +344,16 @@ class Wrapped::Summary
   # earned on it. The multiplier is already baked into the payout — it is only
   # surfaced here so the recap can call it out.
   def load_ship_payout_stats
-    payouts = {}
     rows = Post::ShipEvent
            .joins(:post, :ledger_entries)
            .where(ledger_entries: { user_id: user.id })
            .pluck("posts.project_id", "ledger_entries.amount", "post_ship_events.multiplier")
 
-    rows.each do |project_id, amount, multiplier|
+    rows.each_with_object({}) do |(project_id, amount, multiplier), payouts|
       payout = payouts[project_id] ||= { stardust: 0, multiplier: nil }
       payout[:stardust] += amount.to_i
       payout[:multiplier] = [ payout[:multiplier].to_f, multiplier.to_f ].max if multiplier
     end
-
-    payouts
   end
 
   def load_virality_stats
