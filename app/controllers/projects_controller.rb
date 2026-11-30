@@ -218,7 +218,7 @@ class ProjectsController < ApplicationController
       current: current,
       required: required,
       remaining: [ required - current, 0 ].max,
-      ratings_remaining: [ -ship_event.payout_recipient.vote_balance, 0 ].max,
+      ratings_remaining: [ -(ship_event.payout_recipient&.vote_balance || 0), 0 ].max,
       static_prize: ship_event.mission_submission&.payout_path == "static_prize",
       # Suppresses the payout checklist entirely; see PayoutVotesWidget.
       hardware: @project.hardware?,
