@@ -486,6 +486,20 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     Flipper.disable(:ship_event_payouts)
   end
 
+  test "a ship whose post has no user still shows its payout review" do
+    Flipper.enable(:ship_event_payouts)
+    ship = create_ship_with_locked_ratings(locked_at: 1.hour.ago)
+    ship.post.update_columns(user_id: nil)
+    sign_in @owner
+
+    get project_path(@project)
+
+    assert_response :success
+    assert_select "dialog#payout-review-modal-#{ship.id}"
+  ensure
+    Flipper.disable(:ship_event_payouts)
+  end
+
   private
 
   def create_ship_with_locked_ratings(locked_at:, payout: nil)
