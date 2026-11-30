@@ -31,7 +31,6 @@
 
       <%= wrapped_slide "Earned", "earned", title: "Every bit of stardust you earned", intro: "Every earned payout, grouped by where it came from." do %>
         <% if @wrapped.categories.any? %>
-          <% largest = [ @wrapped.categories.first[:amount].to_f, 1 ].max %>
           <ul class="wrapped-page__breakdown">
             <% @wrapped.categories.each do |category| %>
               <li class="wrapped-page__breakdown-row">
@@ -39,7 +38,7 @@
                   <span class="wrapped-page__category-dot wrapped-page__category-dot--<%= category[:key] %>" aria-hidden="true"></span>
                   <%= category[:label] %>
                 </span>
-                <%= render "shared/progress_bar", value: category[:amount], max: largest, label: category[:label], class_name: "wrapped-page__breakdown-bar" %>
+                <%= render "shared/progress_bar", value: category[:amount], max: [ @wrapped.categories.first[:amount].to_f, 1 ].max, label: category[:label], class_name: "wrapped-page__breakdown-bar" %>
                 <span class="wrapped-page__breakdown-amount">+<%= wrapped_num(category[:amount]) %></span>
               </li>
             <% end %>

@@ -11,7 +11,6 @@ if Rails.env.development?
 
   wrapped_user = User.find_by!(email: "kartikey@hackclub.com")
   sample_image = Rails.root.join("app/assets/images/free_sticker.avif")
-  sample_attachment = Rails.root.join("app/assets/images/idea/question.png")
 
   attach_sample_image = lambda do |record|
     next if record.image.attached?
@@ -125,7 +124,7 @@ if Rails.env.development?
 
       devlog = Post::Devlog.new(body: body, duration_seconds: spec[:devlog_seconds])
       devlog.attachments.attach(
-        io: File.open(sample_attachment),
+        io: File.open(Rails.root.join("app/assets/images/idea/question.png")),
         filename: "devlog.png",
         content_type: "image/png"
       )
@@ -260,16 +259,19 @@ if Rails.env.development?
     day = index + 1
     next if StickyStreakClaim.exists?(sticky_streak: sticky_run, day_number: day)
 
-    order = ShopOrder.create!(
-      user: wrapped_user,
-      shop_item: sticker_item,
-      frozen_item_price: 0,
-      quantity: 1,
-      frozen_address: demo_address,
-      region: "US",
-      created_at: sticky_run.started_on + index.days
+    StickyStreakClaim.create!(
+      sticky_streak: sticky_run,
+      day_number: day,
+      shop_order: ShopOrder.create!(
+        user: wrapped_user,
+        shop_item: sticker_item,
+        frozen_item_price: 0,
+        quantity: 1,
+        frozen_address: demo_address,
+        region: "US",
+        created_at: sticky_run.started_on + index.days
+      )
     )
-    StickyStreakClaim.create!(sticky_streak: sticky_run, day_number: day, shop_order: order)
   end
 
   # Daily activity for the June–October streak calendar. A skipped day every

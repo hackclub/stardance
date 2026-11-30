@@ -20,8 +20,10 @@ module WrappedHelper
     attachment = ActiveStorage::Attachment.find_by(id: order[:image_attachment_id])
     return if attachment.nil?
 
-    source = attachment.blob.variable? ? attachment.variant(:carousel_lg) : attachment.blob
-    image_tag(source, alt: "", class: "wrapped-page__highlight-image", loading: "lazy", decoding: "async")
+    image_tag(
+      attachment.blob.variable? ? attachment.variant(:carousel_lg) : attachment.blob,
+      alt: "", class: "wrapped-page__highlight-image", loading: "lazy", decoding: "async"
+    )
   end
 
   def wrapped_activity_summary(activity)
@@ -47,10 +49,12 @@ module WrappedHelper
   def wrapped_slide(label, slug, variant: nil, title: nil, intro: nil, action: nil, &block)
     id = "wrapped-#{slug}"
     render(layout: "wrapped/slide", locals: { label: label, id: id, variant: variant }.compact) do
-      header = if title
-        render("wrapped/slide_header", { label: label, id: id, title: title, intro: intro, action: action }.compact)
-      end
-      safe_join([ header, capture(&block) ])
+      safe_join([
+        if title
+          render("wrapped/slide_header", { label: label, id: id, title: title, intro: intro, action: action }.compact)
+        end,
+        capture(&block)
+      ])
     end
   end
 

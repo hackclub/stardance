@@ -22,7 +22,7 @@ class Wrapped::Summary
     @user = user
   end
 
-  # Straight reads from the cached payload.
+  # Cached scalar readers.
   %i[
     total_earned total_spent balance categories biggest_haul streak orders
     orders_spent reports_count votes_cast verdict achievements missions leaderboard
@@ -72,8 +72,7 @@ class Wrapped::Summary
     ].compact
   end
 
-  # 1-based deck position of a slide, looked up from a hash so 18 slides don't
-  # rescan the labels array twice apiece.
+  # 1-based deck position for a slide label.
   def slide_number(label)
     @slide_numbers ||= slide_labels.each_with_index.to_h
     @slide_numbers.fetch(label) + 1
@@ -91,8 +90,8 @@ class Wrapped::Summary
   def total_devlog_hours = devlog_projects.sum { |project| project[:hours] }
 
   def most_time_project
-    project = devlog_projects.max_by { |item| item[:hours] }
-    project if project&.dig(:hours)&.positive?
+    devlog_projects.select { |project| project[:hours].positive? }
+                   .max_by { |project| project[:hours] }
   end
 
   def shipped_projects
@@ -121,8 +120,7 @@ class Wrapped::Summary
   def total_hours = shipped_projects.sum { |project| project[:hours] }
 
   def best_project
-    project = shipped_projects.first
-    project if project&.dig(:total_stardust)&.positive?
+    shipped_projects.detect { |project| project[:total_stardust].positive? }
   end
 
   def efficiency_project
@@ -153,8 +151,7 @@ class Wrapped::Summary
 
   private
 
-  # One small, all-primitive payload per viewer. Project collections are still
-  # read fresh from the database so a new project shows up straight away.
+  # Per-viewer cache; project collections are read fresh.
   def payload
     @payload ||= Rails.cache.fetch([ CACHE_KEY, user.id ], expires_in: CACHE_TTL, race_condition_ttl: CACHE_RACE_TTL) do
       build_payload
@@ -207,8 +204,6 @@ class Wrapped::Summary
     @completed_dates ||= activity_records.select { |record| record[:completed] }.to_set { |record| record[:date] }
   end
 
-  # Project already has a default scope that excludes soft-deleted rows, and
-  # only these six columns are used by the recap.
   def project_records
     @project_records ||= user.projects.pluck(*PROJECT_FIELDS).map { |values| PROJECT_FIELDS.zip(values).to_h }
   end
@@ -260,7 +255,6 @@ class Wrapped::Summary
     }
   end
 
-  # Earnings, total spend and shop spend all come from two grouped sums.
   def load_ledger_totals
     earned = user.ledger_entries.where("amount > 0").group(:ledgerable_type).sum(:amount)
     spent = user.ledger_entries.where("amount < 0").group(:ledgerable_type).sum(:amount)
@@ -306,14 +300,13 @@ class Wrapped::Summary
   # so a cache miss only has to look up this viewer's rank.
   def load_leaderboard
     scope = User.on_leaderboard
-    global = Rails.cache.fetch(LEADERBOARD_CACHE_KEY, expires_in: LEADERBOARD_CACHE_TTL, race_condition_ttl: CACHE_RACE_TTL) do
-      top = scope.top_by_total_earned(3).pluck(:id, :display_name, :approx_total_earned)
+    Rails.cache.fetch(LEADERBOARD_CACHE_KEY, expires_in: LEADERBOARD_CACHE_TTL, race_condition_ttl: CACHE_RACE_TTL) do
       {
         total: scope.count,
-        top_users: top.map { |id, name, earned| { id: id, name: name, earned: earned.to_i } }
+        top_users: scope.top_by_total_earned(3).pluck(:id, :display_name, :approx_total_earned)
+                         .map { |id, name, earned| { id: id, name: name, earned: earned.to_i } }
       }
-    end
-    global.merge(rank: scope.exists?(user.id) ? scope.total_earned_rank_for(user) : nil)
+    end.merge(rank: scope.exists?(user.id) ? scope.total_earned_rank_for(user) : nil)
   end
 
   def load_orders
@@ -341,20 +334,18 @@ class Wrapped::Summary
     end
   end
 
-  # One query returns each project's ship payouts and the best rate the builder
-  # earned on it. The multiplier is already baked into the payout — it is only
-  # surfaced here so the recap can call it out.
+  # Ship payouts and best multiplier in one query; the multiplier is already
+  # baked into the payout and only surfaced for the recap.
   def load_ship_payout_stats
-    rows = Post::ShipEvent
-           .joins(:post, :ledger_entries)
-           .where(ledger_entries: { user_id: user.id })
-           .pluck("posts.project_id", "ledger_entries.amount", "post_ship_events.multiplier")
-
-    rows.each_with_object({}) do |(project_id, amount, multiplier), payouts|
-      payout = payouts[project_id] ||= { stardust: 0, multiplier: nil }
-      payout[:stardust] += amount.to_i
-      payout[:multiplier] = [ payout[:multiplier].to_f, multiplier.to_f ].max if multiplier
-    end
+    Post::ShipEvent
+      .joins(:post, :ledger_entries)
+      .where(ledger_entries: { user_id: user.id })
+      .pluck("posts.project_id", "ledger_entries.amount", "post_ship_events.multiplier")
+      .each_with_object({}) do |(project_id, amount, multiplier), payouts|
+        payout = payouts[project_id] ||= { stardust: 0, multiplier: nil }
+        payout[:stardust] += amount.to_i
+        payout[:multiplier] = [ payout[:multiplier].to_f, multiplier.to_f ].max if multiplier
+      end
   end
 
   def load_virality_stats
