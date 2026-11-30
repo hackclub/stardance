@@ -320,6 +320,7 @@ class Wrapped::Summary
     user.shop_orders.worth_counting.includes(:shop_item).order(created_at: :desc).map do |order|
       {
         name: order.shop_item&.name || "Shop item",
+        image_attachment_id: order.shop_item&.image&.attachment&.id,
         quantity: order.quantity,
         status: order.aasm_state.to_s.humanize,
         amount: order.total_cost_with_modifiers,

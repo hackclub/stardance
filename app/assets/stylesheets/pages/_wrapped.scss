@@ -255,7 +255,11 @@ $statuses: (
 }
 
 .wrapped-page__section-header--with-action {
-  @include flex($gap: var(--space-m), $align: flex-start, $justify: space-between);
+  @include flex(
+    $gap: var(--space-m),
+    $align: flex-start,
+    $justify: space-between
+  );
 
   @media (max-width: 700px) {
     flex-direction: column;
@@ -600,6 +604,30 @@ $statuses: (
   max-width: 620px;
   color: var(--color-brand-off-white);
   font-size: var(--font-size-m);
+}
+
+.wrapped-page__highlight-hero {
+  @include flex($gap: var(--space-m), $align: center, $justify: center);
+  width: 100%;
+
+  .wrapped-page__highlight-value {
+    min-width: 0;
+  }
+
+  .wrapped-page__highlight-image {
+    flex: 0 1 160px;
+    width: auto;
+    max-width: 35%;
+    max-height: 120px;
+    object-fit: contain;
+  }
+
+  @media (max-width: 600px) {
+    .wrapped-page__highlight-image {
+      flex-basis: 96px;
+      max-height: 96px;
+    }
+  }
 }
 
 .wrapped-page__highlight-stats {
@@ -977,7 +1005,12 @@ $statuses: (
 }
 
 .wrapped-page__dots {
-  @include flex($gap: var(--space-s), $align: center, $justify: center, $wrap: wrap);
+  @include flex(
+    $gap: var(--space-s),
+    $align: center,
+    $justify: center,
+    $wrap: wrap
+  );
 }
 
 .wrapped-page__dot {

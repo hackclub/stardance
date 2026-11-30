@@ -134,8 +134,23 @@ function drawCells(ctx, positions, p) {
     if (activity) {
       drawActivity(ctx, cell, p);
     } else {
-      text(ctx, cell.label.toUpperCase(), x + 24, y + 30, p.offWhite, font(700, 14));
-      text(ctx, cell.value, x + 24, y + 71, p.offWhite, font(700, feature ? 34 : 30), w - 48);
+      text(
+        ctx,
+        cell.label.toUpperCase(),
+        x + 24,
+        y + 30,
+        p.offWhite,
+        font(700, 14),
+      );
+      text(
+        ctx,
+        cell.value,
+        x + 24,
+        y + 71,
+        p.offWhite,
+        font(700, feature ? 34 : 30),
+        w - 48,
+      );
     }
   });
 }
@@ -156,15 +171,31 @@ export async function downloadBento(bentoElement) {
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  const glow = ctx.createRadialGradient(WIDTH * 0.8, 0, 40, WIDTH * 0.8, 0, 420);
+  const glow = ctx.createRadialGradient(
+    WIDTH * 0.8,
+    0,
+    40,
+    WIDTH * 0.8,
+    0,
+    420,
+  );
   glow.addColorStop(0, p.lilacSoft);
   glow.addColorStop(1, p.bg);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, height);
 
   text(ctx, "STARDANCE WRAPPED", PADDING, PADDING + 16, p.lilac, font(700, 18));
-  text(ctx, "Your Stardance, in one glance", PADDING, PADDING + 70, p.offWhite, font(700, 52));
-  const name = document.querySelector(".wrapped-page__deck-name")?.textContent?.trim();
+  text(
+    ctx,
+    "Your Stardance, in one glance",
+    PADDING,
+    PADDING + 70,
+    p.offWhite,
+    font(700, 52),
+  );
+  const name = document
+    .querySelector(".wrapped-page__deck-name")
+    ?.textContent?.trim();
   if (name) text(ctx, name, PADDING, PADDING + 110, p.textMuted, font(500, 24));
 
   drawCells(ctx, positions, p);

@@ -2,7 +2,15 @@ import { Controller } from "@hotwired/stimulus";
 import { downloadBento } from "../lib/bento_renderer.js";
 
 export default class extends Controller {
-  static targets = ["slide", "counter", "dot", "previous", "next", "bento", "downloadButton"];
+  static targets = [
+    "slide",
+    "counter",
+    "dot",
+    "previous",
+    "next",
+    "bento",
+    "downloadButton",
+  ];
 
   connect() {
     this.activeIndex = 0;
@@ -12,16 +20,30 @@ export default class extends Controller {
 
     this.abort = new AbortController();
     const on = (target, type, handler, opts) =>
-      target.addEventListener(type, handler, { signal: this.abort.signal, ...opts });
+      target.addEventListener(type, handler, {
+        signal: this.abort.signal,
+        ...opts,
+      });
 
     on(document, "keydown", (e) => this.onKeydown(e));
-    on(this.element, "touchstart", (e) => this.onTouchStart(e), { passive: true });
+    on(this.element, "touchstart", (e) => this.onTouchStart(e), {
+      passive: true,
+    });
     on(this.element, "touchend", (e) => this.onTouchEnd(e), { passive: true });
-    on(this.element, "pointerenter", (e) => e.pointerType !== "touch" && this.setPause("hover", true));
-    on(this.element, "pointerleave", (e) => e.pointerType !== "touch" && this.setPause("hover", false));
+    on(
+      this.element,
+      "pointerenter",
+      (e) => e.pointerType !== "touch" && this.setPause("hover", true),
+    );
+    on(
+      this.element,
+      "pointerleave",
+      (e) => e.pointerType !== "touch" && this.setPause("hover", false),
+    );
     on(this.element, "focusin", () => this.setPause("focus", true));
     on(this.element, "focusout", (e) => {
-      if (!this.element.contains(e.relatedTarget)) this.setPause("focus", false);
+      if (!this.element.contains(e.relatedTarget))
+        this.setPause("focus", false);
     });
 
     this.show(0);
@@ -62,13 +84,15 @@ export default class extends Controller {
       dot.setAttribute("aria-current", i === nextIndex ? "step" : "false");
     });
 
-    [[this.previousTargets, nextIndex === 0], [this.nextTargets, nextIndex === lastIndex]]
-      .forEach(([buttons, disabled]) =>
-        buttons.forEach((b) => {
-          b.disabled = disabled;
-          b.classList.toggle("action-btn--disabled", disabled);
-        }),
-      );
+    [
+      [this.previousTargets, nextIndex === 0],
+      [this.nextTargets, nextIndex === lastIndex],
+    ].forEach(([buttons, disabled]) =>
+      buttons.forEach((b) => {
+        b.disabled = disabled;
+        b.classList.toggle("action-btn--disabled", disabled);
+      }),
+    );
 
     const activeSlide = this.slideTargets[nextIndex];
     activeSlide.scrollTop = 0;
@@ -87,10 +111,13 @@ export default class extends Controller {
     if (
       !dir ||
       event.defaultPrevented ||
-      event.metaKey || event.ctrlKey || event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) ||
       event.target.isContentEditable
-    ) return;
+    )
+      return;
 
     event.preventDefault();
     this.show(this.activeIndex + dir, { focus: true });
@@ -106,7 +133,8 @@ export default class extends Controller {
   onTouchEnd(event) {
     if (this.touchStartX === null) return;
 
-    const deltaX = (event.changedTouches[0]?.screenX ?? this.touchStartX) - this.touchStartX;
+    const deltaX =
+      (event.changedTouches[0]?.screenX ?? this.touchStartX) - this.touchStartX;
     this.touchStartX = null;
 
     if (Math.abs(deltaX) < 50) return;
@@ -124,7 +152,8 @@ export default class extends Controller {
       this.paused.size ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       this.activeIndex >= this.slideTargets.length - 1
-    ) return;
+    )
+      return;
 
     this.autoAdvanceTimer = window.setTimeout(
       () => this.show(this.activeIndex + 1),

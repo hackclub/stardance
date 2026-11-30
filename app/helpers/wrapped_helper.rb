@@ -16,6 +16,14 @@ module WrappedHelper
             class: [ "wrapped-page__link", *modifiers.map { |m| "wrapped-page__link--#{m}" } ]
   end
 
+  def wrapped_purchase_image(order)
+    attachment = ActiveStorage::Attachment.find_by(id: order[:image_attachment_id])
+    return if attachment.nil?
+
+    source = attachment.blob.variable? ? attachment.variant(:carousel_lg) : attachment.blob
+    image_tag(source, alt: "", class: "wrapped-page__highlight-image", loading: "lazy", decoding: "async")
+  end
+
   def wrapped_activity_summary(activity)
     "#{pluralize(wrapped_num(activity[:active_days]), 'active day')} · #{distance_of_time_in_words(activity[:total_seconds])} coded"
   end
