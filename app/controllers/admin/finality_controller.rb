@@ -17,6 +17,7 @@ module Admin
       @draw = Finality::RaffleDraw.current
       @prize = Finality.raffle_prize(params[:prize]) || Finality::RAFFLE_PRIZES.first
       @selections = @draw ? @draw.selections.includes(:user, :selected_by, :voided_by).order(created_at: :desc, id: :desc).to_a : []
+      @entry_reviews = @draw.entry_review_counts(@selections.map(&:user_id)) if @selections.any?
       @active_selections = @selections.reject(&:voided_at?)
       @prize_selections = @active_selections.select { |selection| selection.prize_key == @prize[:key] }.index_by(&:slot)
       @available_count = @draw&.frozen_at? ? @draw.available_entry_counts.size : @participant_count
