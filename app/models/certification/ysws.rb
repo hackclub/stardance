@@ -249,11 +249,6 @@ module Certification
     PROJECT_REVIEW_GOAL_PER_DAY = 20
     WEEKLY_PROJECT_GOAL = PROJECT_REVIEW_GOAL_PER_DAY * REVIEW_WEEK_DAYS
 
-    # Rolling window the reviewer leaderboard ranks on. Deliberately independent
-    # of the review week: it's always this full span, so a reviewer's standing
-    # doesn't reset to zero every Wednesday 4pm.
-    LEADERBOARD_WINDOW = 3.days
-
     # Metrics the leaderboard can rank on — one per locked-in path — and the one an
     # absent or unrecognised choice falls back to.
     LEADERBOARD_METRICS = %w[devlogs projects].freeze
@@ -393,32 +388,32 @@ module Certification
       (stardust_for_devlog_count(banked + count) - stardust_for_devlog_count(banked)).round(2)
     end
 
-    # Reviewer leaderboard for the trailing LEADERBOARD_WINDOW, rankable on either
-    # locked-in metric. `rank_by` only reorders — every row carries every figure, so
-    # the table never hides a column to change its ranking.
+    # All-time reviewer leaderboard, rankable on either locked-in metric. `rank_by`
+    # only reorders — every row carries every figure, so the table never hides a
+    # column to change its ranking.
     #
-    # Membership is every reviewer who completed a project review in the window. A
+    # Membership is every reviewer who has ever completed a project review. A
     # devlog is only credited once its parent review completes, so that set is a
-    # superset of the reviewers with a devlog in the window — and it's the only one
-    # that can rank on projects, since a review carrying no devlogs would otherwise
-    # be invisible here. Reviewers with nothing in the window are left off entirely.
+    # superset of the reviewers with a reviewed devlog — and it's the only one that
+    # can rank on projects, since a review carrying no devlogs would otherwise be
+    # invisible here.
     #
-    # `devlogs` and `projects` cover the window, `projects_today` the current review
-    # day. `stardust` stays all-time projected payout: it scales with each reviewer's
-    # lifetime total via the DEVLOG_STARDUST_TIERS rate tiers, plus the per-devlog
-    # bonus for any devlogs reviewed within a BONUS_WINDOWS window.
+    # `devlogs`, `projects` and `stardust` are all-time; `projects_today` covers the
+    # current review day. `stardust` is projected payout: it scales with each
+    # reviewer's lifetime total via the DEVLOG_STARDUST_TIERS rate tiers, plus the
+    # per-devlog bonus for any devlogs reviewed within a BONUS_WINDOWS window.
     #   => [{ reviewer_id:, name:, devlogs:, projects:, projects_today:, stardust: }, ...]
     def self.reviewer_leaderboard(now: Time.current, rank_by: DEFAULT_LEADERBOARD_METRIC)
-      window_start      = now - LEADERBOARD_WINDOW
-      windowed_projects = completed_since(window_start).group(:reviewer_id).count
+      all_time_projects = where.not(reviewed_at: nil).where.not(reviewer_id: nil).group(:reviewer_id).count
 
-      return [] if windowed_projects.empty?
+      return [] if all_time_projects.empty?
 
-      reviewer_ids = windowed_projects.keys
+      reviewer_ids = all_time_projects.keys
 
-      windowed_devlogs = Certification::Devlog
+      all_time_devlogs = Certification::Devlog
         .joins(:ysws_review)
-        .where(certification_ysws_reviews: { reviewed_at: window_start.., reviewer_id: reviewer_ids })
+        .where.not(certification_ysws_reviews: { reviewed_at: nil })
+        .where(certification_ysws_reviews: { reviewer_id: reviewer_ids })
         .group("certification_ysws_reviews.reviewer_id")
         .count
 
@@ -439,8 +434,8 @@ module Certification
         {
           reviewer_id: reviewer_id,
           name: names[reviewer_id],
-          devlogs: windowed_devlogs.fetch(reviewer_id, 0),
-          projects: windowed_projects[reviewer_id],
+          devlogs: all_time_devlogs.fetch(reviewer_id, 0),
+          projects: all_time_projects[reviewer_id],
           projects_today: projects_today.fetch(reviewer_id, 0),
           stardust: stardust.fetch(reviewer_id, 0.0)
         }
