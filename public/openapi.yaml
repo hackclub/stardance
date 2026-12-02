@@ -41,9 +41,18 @@ components:
         fabricate_transfer:
           type: object
           nullable: true
-          description: Set once the owner moved this design-stage hardware project to Fabricate (fabricate.hackclub.com), which imports it for the owner.
+          description: Set once the owner moved this hardware project to Fabricate (fabricate.hackclub.com), which imports it for the owner.
           properties:
             moved_at: { type: string, format: date-time }
+            stage: { type: string, enum: [design, build] }
+            payable_devlogs:
+              type: array
+              description: For a build, the devlog time Fabricate pays for. Empty for a design.
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  seconds: { type: integer }
             owner:
               type: object
               properties:
