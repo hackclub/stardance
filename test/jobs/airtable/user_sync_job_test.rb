@@ -5,6 +5,12 @@ class Airtable::UserSyncJobTest < ActiveSupport::TestCase
     @user = create_user(slack_id: "U#{SecureRandom.hex(8)}", display_name: "star#{SecureRandom.hex(4)}")
   end
 
+  test "field_mapping includes the user's Stardance display name" do
+    fields = Airtable::UserSyncJob.new.field_mapping(@user)
+
+    assert_equal @user.display_name, fields["display_name"]
+  end
+
   test "field_mapping surfaces the latest ship-event payout as Loops properties" do
     # An older payout that should be superseded by the newer one below.
     older = create_ship_event_payout(title: "Nebula Sampler", amount: 10)
