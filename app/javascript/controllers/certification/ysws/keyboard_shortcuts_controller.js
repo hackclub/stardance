@@ -295,8 +295,8 @@ export default class extends Controller {
     this.decorateDevlogs();
     const keys = bindings(this.catalogValue, this.settingsValue);
     const complete = this.element.querySelector(".btn-complete");
-    if (complete && this.hintFor(keys, "complete"))
-      this.addHint(complete, `${this.hintFor(keys, "complete")} ×2`);
+    const completeHint = this.hintFor(keys, "complete");
+    if (complete && completeHint) this.addHint(complete, `${completeHint} ×2`);
     this.buildLegend();
   }
 
@@ -307,15 +307,15 @@ export default class extends Controller {
     this.devlogEls().forEach((devlog) => {
       Object.entries(this.catalogValue).forEach(([id, action]) => {
         const el = action.selector && devlog.querySelector(action.selector);
-        if (el && this.hintFor(keys, id))
-          this.addHint(el, this.hintFor(keys, id));
+        const hint = this.hintFor(keys, id);
+        if (el && hint) this.addHint(el, hint);
       });
       const notes = devlog.querySelector(".notes-textarea");
       const notesLabel = notes
         ?.closest(".panel-section")
         ?.querySelector(".panel-label");
-      if (notesLabel && this.hintFor(keys, "notes"))
-        this.addHint(notesLabel, this.hintFor(keys, "notes"));
+      const notesHint = this.hintFor(keys, "notes");
+      if (notesLabel && notesHint) this.addHint(notesLabel, notesHint);
     });
   }
 

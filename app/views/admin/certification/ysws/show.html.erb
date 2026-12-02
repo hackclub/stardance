@@ -145,9 +145,7 @@
       </section>
 
       <!-- Lapse / Lookout Recordings -->
-      <%# Every recording also appears under its devlog, so the full gallery only
-          loads on request. A lazy frame loads when it becomes visible, and it
-          stays hidden until the <details> is opened. %>
+      <%# A lazy frame inside a closed <details> loads only once it is opened. %>
       <section class="review-card recordings-card">
         <details class="recordings-card__details">
           <summary class="recordings-card__toggle btn-secondary slim">Load recordings</summary>
@@ -155,7 +153,7 @@
                 src: admin_certification_ysws_review_recordings_path(@review),
                 loading: :lazy,
                 data: { turbo: false } do %>
-            <p class="recordings-card__loading">Loading recordings…</p>
+            <p class="placeholder-text">Loading recordings…</p>
           <% end %>
         </details>
       </section>
@@ -174,7 +172,7 @@
       <section class="review-card stats-card"
                data-controller="certification--ysws--review-totals"
                data-certification--ysws--review-totals-frozen-minutes-value="<%= @stats[:frozen_deducted_minutes] %>"
-               data-action="devlog-review:saved@window->certification--ysws--review-totals#refresh">
+               data-action="devlog-review:saved@window->certification--ysws--review-totals#refresh turbo:frame-load@document->certification--ysws--review-totals#refresh">
         <h3>Time Stats</h3>
         <div class="stats-grid">
           <div class="stat-box">
@@ -369,8 +367,7 @@
   <div style="height: 25px;"></div>
 
   <!-- Devlogs Section (Full Width) -->
-  <%# Each group renders only its first devlog's frame; that devlog brings in
-      the next, so the cards load one after another in the background. %>
+  <%# Each group renders its first devlog's frame; each devlog brings in the next. %>
   <section class="review-card devlogs-card">
     <div class="devlogs-header" data-certification--ysws--review-sidebar-target="trigger">
       <h3>Devlogs (<%= @all_devlog_reviews.size %>)</h3>

@@ -1,16 +1,11 @@
-# One devlog card on the YSWS review page, rendered into its own Turbo Frame.
-#
-# A big project has too many devlogs, commits and recordings to build in one
-# request, so the review page asks for its devlogs one at a time: each response
-# carries the frame for the next devlog, which loads once this one lands. Only
-# this devlog's commits and recordings are fetched.
-#
-# Read-only. It never claims the review, so loading it twice is harmless.
+# One devlog card on the YSWS review page, in its own Turbo Frame. Each response
+# also carries the next devlog's frame, so a big review loads one devlog at a
+# time instead of timing out. Read-only: it never claims the review.
 class Admin::Certification::Ysws::DevlogsController < Admin::Certification::ApplicationController
   layout false
 
   def show
-    @review = ::Certification::Ysws.includes(:project, :user, :mac_analysis).find(params[:ysws_review_id])
+    @review = ::Certification::Ysws.find(params[:ysws_review_id])
     authorize @review, :show?
 
     # Any devlog of this project's reviews: earlier reviews' devlogs are shown
@@ -24,10 +19,9 @@ class Admin::Certification::Ysws::DevlogsController < Admin::Certification::Appl
     @repo_info = helpers.parse_repo_info(@review.project.repo_url)
     @lapse_owner_uid = @review.owner_hackatime_uid
 
-    window = @review.devlog_windows.slice(@devlog_review.post_devlog_id)
     @commits = commits
-    @lapses = recordings_in(window, @review.lapse_timelapses)
-    @lookouts = recordings_in(window, @review.lookout_recordings)
+    @lapses = recordings_in(@review.lapse_timelapses)
+    @lookouts = recordings_in(@review.lookout_recordings)
   end
 
   private
@@ -41,7 +35,8 @@ class Admin::Certification::Ysws::DevlogsController < Admin::Certification::Appl
     []
   end
 
-  def recordings_in(window, recordings)
+  def recordings_in(recordings)
+    window = @review.devlog_windows.slice(@devlog_review.post_devlog_id)
     ::Certification::DevlogRecordingBucketer
       .call(recordings: recordings, windows: window)
       .fetch(@devlog_review.post_devlog_id, [])

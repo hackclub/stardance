@@ -48,6 +48,9 @@ module Certification
   class Ysws < ApplicationRecord
     self.table_name = "certification_ysws_reviews"
 
+    # Long enough to outlast a big review page loading its devlogs one by one.
+    RECORDINGS_CACHE_TTL = 10.minutes
+
     has_paper_trail
 
     belongs_to :reviewer, class_name: "User", optional: true
@@ -842,16 +845,14 @@ module Certification
       @devlog_windows ||= build_devlog_windows
     end
 
-    RECORDINGS_CACHE_TTL = 1.minute
-
     # The project owner's Hackatime uid: Lapse files timelapses under it, and
     # Telescreen deep-links key on it.
     def owner_hackatime_uid
       project.memberships.owner.first&.user&.hackatime_identity&.uid
     end
 
-    # The project's Lapse timelapses. Cached briefly, since every devlog on the
-    # review page loads in its own request and each one asks for them.
+    # The project's Lapse timelapses. Cached, since every devlog on the review
+    # page loads in its own request and each one asks for them.
     def lapse_timelapses
       Rails.cache.fetch([ "ysws_review_recordings", "lapse", project_id ], expires_in: RECORDINGS_CACHE_TTL) do
         LapseService.timelapses_for_project(hackatime_user_id: owner_hackatime_uid, project_keys: project.hackatime_keys)

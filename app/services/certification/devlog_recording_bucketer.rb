@@ -5,7 +5,7 @@ module Certification
   # milliseconds) and Lookout recordings (recording time in :recorded_at, a Time).
   #
   # A recording belongs to the half-open window [since, before) its recording time
-  # lands in — the same rule YswsController buckets commits by, so a recording
+  # lands in — the same rule CommitLoader buckets commits by, so a recording
   # lands under the devlog a commit at that instant would.
   class DevlogRecordingBucketer
     # recordings: LapseService and/or LookoutService hashes. Each exposes its

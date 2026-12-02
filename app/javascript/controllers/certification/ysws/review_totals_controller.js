@@ -14,7 +14,8 @@ import { Controller } from "@hotwired/stimulus";
 //   - deducted: the stat value element to write the total into
 //
 // Actions:
-//   - refresh: recompute the total (bound to devlog-review:saved@window)
+//   - refresh: recompute the total (bound to devlog-review:saved@window and
+//     turbo:frame-load@document, as devlog cards load one at a time)
 
 const CARD = '[data-controller~="certification--ysws--devlog-review"]';
 const ORIGINAL =
@@ -26,11 +27,11 @@ export default class extends Controller {
 
   static values = { frozenMinutes: Number };
 
-  connect() {
-    this.refresh();
-  }
-
   refresh() {
+    // Wait for every devlog card: a partial sum would undercount.
+    if (document.querySelector(".devlog-review-group__frame:not([complete])"))
+      return;
+
     let minutes = this.frozenMinutesValue;
 
     document.querySelectorAll(CARD).forEach((card) => {

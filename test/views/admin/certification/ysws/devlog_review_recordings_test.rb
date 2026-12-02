@@ -18,14 +18,12 @@ class Admin::Certification::Ysws::DevlogReviewRecordingsTest < ActionView::TestC
     review
   end
 
-  def render_devlog(devlog_lapses: {}, devlog_lookouts: {})
-    @devlog_commits = { POST_DEVLOG_ID => [] }
+  def render_devlog(lapses: [], lookouts: [])
     @repo_info = nil
     @review = Certification::Ysws.new(id: 1, project: Project.new(repo_url: "https://github.com/example/repo"))
-    @devlog_lapses = devlog_lapses
-    @devlog_lookouts = devlog_lookouts
     render partial: "admin/certification/ysws/devlog_review",
-           locals: { devlog_review: devlog_review, frozen: false, sidebar_trigger: false, mac_recommendation: nil }
+           locals: { devlog_review: devlog_review, frozen: false, mac_recommendation: nil,
+                     commits: [], lapses: lapses, lookouts: lookouts }
   end
 
   test "renders a devlog's bucketed timelapses inside the devlog" do
@@ -35,11 +33,11 @@ class Admin::Certification::Ysws::DevlogReviewRecordingsTest < ActionView::TestC
       duration: 120, createdAt: "1", visibility: "PUBLIC"
     }
 
-    render_devlog(devlog_lapses: { POST_DEVLOG_ID => [ lapse ] })
+    render_devlog(lapses: [ lapse ])
 
     assert_select ".devlog-recordings-section" do
       assert_select ".recording-gallery__source", text: "Lapse"
-      assert_select "video source[src=?]", "https://videos.example/tl1.mp4"
+      assert_select "a.recording-gallery__item[href=?]", "https://videos.example/tl1.mp4"
     end
   end
 
@@ -50,18 +48,18 @@ class Admin::Certification::Ysws::DevlogReviewRecordingsTest < ActionView::TestC
       mode: "desktop", duration: 90, recorded_at: Time.utc(2026, 6, 1, 12)
     }
 
-    render_devlog(devlog_lookouts: { POST_DEVLOG_ID => [ lookout ] })
+    render_devlog(lookouts: [ lookout ])
 
     assert_select ".devlog-recordings-section" do
       assert_select ".recording-gallery__source", text: "Lookout"
-      assert_select "video source[src=?]", "https://videos.example/lo1.mp4"
+      assert_select "a.recording-gallery__item[href=?]", "https://videos.example/lo1.mp4"
       # Telescreen has no Lookout workbench, so a Lookout recording never links out.
       assert_select ".recording-gallery__telescreen", count: 0
     end
   end
 
   test "omits the recordings section when the devlog has no recordings" do
-    render_devlog(devlog_lapses: { POST_DEVLOG_ID => [] }, devlog_lookouts: { POST_DEVLOG_ID => [] })
+    render_devlog
 
     assert_select ".devlog-recordings-section", count: 0
   end

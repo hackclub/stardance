@@ -727,12 +727,6 @@ body:has(.certification-ysws) {
     margin-bottom: var(--space-m);
   }
 
-  .recordings-card__loading {
-    margin: 0;
-    color: var(--color-space-text-muted);
-    font-size: var(--font-size-s);
-  }
-
   .detail-value {
     color: var(--color-space-text);
     font-size: var(--font-size-m);
@@ -1642,13 +1636,6 @@ body:has(.certification-ysws) {
     // weren't there, so the group's gap still spaces every card evenly.
     .devlog-review-group__frame {
       display: contents;
-    }
-
-    .devlog-review-group__loading {
-      margin: 0;
-      color: var(--color-space-text-muted);
-      font-size: var(--font-size-s);
-      font-family: var(--font-family-sans);
     }
 
     .devlog-review-group__header {
