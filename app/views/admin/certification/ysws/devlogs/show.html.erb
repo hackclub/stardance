@@ -1,0 +1,14 @@
+<% frozen = @devlog_review.ysws_review_id != @review.id %>
+<%= turbo_frame_tag @devlog_review do %>
+  <%= render "admin/certification/ysws/devlog_review",
+        devlog_review: @devlog_review,
+        frozen: frozen,
+        commits: @commits,
+        lapses: @lapses,
+        lookouts: @lookouts,
+        mac_recommendation: (@review.mac_analysis&.recommendation_for(@devlog_review.id) unless frozen) %>
+
+  <% if (next_devlog_review = @devlog_review.next_in_review) %>
+    <%= render "admin/certification/ysws/devlog_frame", review: @review, devlog_review: next_devlog_review %>
+  <% end %>
+<% end %>

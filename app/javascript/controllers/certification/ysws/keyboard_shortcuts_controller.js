@@ -292,30 +292,40 @@ export default class extends Controller {
     this.undecorateHints();
     this.legend?.remove();
     this.disarmComplete();
+    this.decorateDevlogs();
     const keys = bindings(this.catalogValue, this.settingsValue);
-    const hint = (id) => {
-      const preferred =
-        this.isMac && id !== "notes"
-          ? keys[id].find((key) => key.startsWith("meta+"))
-          : null;
-      const key = preferred || keys[id][0];
-      return key ? label(key) : "";
-    };
+    const complete = this.element.querySelector(".btn-complete");
+    if (complete && this.hintFor(keys, "complete"))
+      this.addHint(complete, `${this.hintFor(keys, "complete")} ×2`);
+    this.buildLegend();
+  }
+
+  // Devlog cards load one at a time, each in its own Turbo Frame, so this also
+  // runs as each one lands. addHint skips anything already decorated.
+  decorateDevlogs() {
+    const keys = bindings(this.catalogValue, this.settingsValue);
     this.devlogEls().forEach((devlog) => {
       Object.entries(this.catalogValue).forEach(([id, action]) => {
         const el = action.selector && devlog.querySelector(action.selector);
-        if (el && hint(id)) this.addHint(el, hint(id));
+        if (el && this.hintFor(keys, id))
+          this.addHint(el, this.hintFor(keys, id));
       });
       const notes = devlog.querySelector(".notes-textarea");
       const notesLabel = notes
         ?.closest(".panel-section")
         ?.querySelector(".panel-label");
-      if (notesLabel && hint("notes")) this.addHint(notesLabel, hint("notes"));
+      if (notesLabel && this.hintFor(keys, "notes"))
+        this.addHint(notesLabel, this.hintFor(keys, "notes"));
     });
-    const complete = this.element.querySelector(".btn-complete");
-    if (complete && hint("complete"))
-      this.addHint(complete, `${hint("complete")} ×2`);
-    this.buildLegend();
+  }
+
+  hintFor(keys, id) {
+    const preferred =
+      this.isMac && id !== "notes"
+        ? keys[id].find((key) => key.startsWith("meta+"))
+        : null;
+    const key = preferred || keys[id][0];
+    return key ? label(key) : "";
   }
 
   addHint(el, label) {

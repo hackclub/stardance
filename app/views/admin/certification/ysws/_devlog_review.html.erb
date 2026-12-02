@@ -6,17 +6,17 @@
     frozen          - when true, the review decision panel is read-only: no
                       Stimulus controller is attached and every control is
                       disabled. Used for devlogs belonging to earlier reviews.
-    sidebar_trigger - when true, this item triggers the details sidebar in
-                      popup mode (only the first item on the page should).
+    commits         - this devlog's commits, for the git graph
+    lapses          - Lapse timelapses recorded during this devlog
+    lookouts        - Lookout recordings made during this devlog
     mac_recommendation - this devlog's entry from the MAC pre-screen report, or
                       nil when the pre-screen didn't run, had nothing for it, or
                       suggested no reduction.
                       Read-only: it suggests minutes, it never sets them.
 
-  Relies on the page-level @repo_info and @devlog_commits for the git graph.
+  Relies on @review, @repo_info and @lapse_owner_uid for the links it builds.
 %>
 <% frozen ||= false %>
-<% sidebar_trigger ||= false %>
 <% mac_recommendation ||= nil %>
 <div id="devlog-review-<%= devlog_review.id %>"
      class="devlog-item<%= " devlog-item--frozen" if frozen %>"
@@ -26,8 +26,7 @@
        data-certification--ysws--devlog-review-original-minutes-value="<%= devlog_review.original_minutes || 0 %>"
        data-certification--ysws--devlog-review-status-value="<%= devlog_review.status %>"
        data-action="devlog-review:flush@window->certification--ysws--devlog-review#flush"
-     <% end %>
-     <%= 'data-certification--ysws--review-sidebar-target="trigger"'.html_safe if sidebar_trigger %>>
+     <% end %>>
   <div class="devlog-main">
     <div class="devlog-header-row">
       <span class="devlog-id">Devlog #<%= devlog_review.post_devlog.id %></span>
@@ -105,8 +104,7 @@
 
     <div class="devlog-git-section">
       <%
-        dl_commits = @devlog_commits[devlog_review.post_devlog_id] || []
-        first_commit, last_commit = dl_commits.minmax_by { |c| c[:authored_at] || Time.at(0) }
+        first_commit, last_commit = commits.minmax_by { |c| c[:authored_at] || Time.at(0) }
         compare_url = if first_commit && last_commit && first_commit != last_commit
           first_sha = first_commit[:sha]
           last_sha  = last_commit[:sha]
@@ -125,19 +123,17 @@
           Git Activity
         <% end %>
       </div>
-      <%= Certification::CommitGraphBuilder.new(dl_commits).svg %>
+      <%= Certification::CommitGraphBuilder.new(commits).svg %>
     </div>
 
     <%# Recordings made within this devlog's time window — the Lapse timelapses
         and Lookout screen recordings that produced its logged time. Only shown
         when there are any; every recording still appears in the page-level
         gallery. Only Lapse recordings carry a Telescreen link. %>
-    <% dl_lapses = @devlog_lapses&.dig(devlog_review.post_devlog_id) || [] %>
-    <% dl_lookouts = @devlog_lookouts&.dig(devlog_review.post_devlog_id) || [] %>
-    <% if dl_lapses.any? || dl_lookouts.any? %>
+    <% if lapses.any? || lookouts.any? %>
       <div class="devlog-recordings-section">
         <%= render "admin/certification/funding_requests/recordings",
-              timelapses: dl_lapses, recordings: dl_lookouts, title: "Recordings",
+              timelapses: lapses, recordings: lookouts, title: "Recordings",
               telescreen_uid: @lapse_owner_uid %>
       </div>
     <% end %>

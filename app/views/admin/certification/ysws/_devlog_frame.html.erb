@@ -1,0 +1,17 @@
+<%# A devlog card that loads itself from Ysws::DevlogsController. The response
+    holds the card plus the next devlog's frame, so a review's devlogs fill in
+    one after another.
+
+    data-turbo="false" keeps every link inside the card a plain browser link.
+    Without it, Turbo steers same-origin links into the frame and the page shows
+    "Content missing" (the review queue broke this way in #1232).
+
+    Locals:
+      review        - the Certification::Ysws whose page this is
+      devlog_review - the Certification::Devlog to load %>
+<%= turbo_frame_tag devlog_review,
+      src: admin_certification_ysws_review_devlog_path(review, devlog_review),
+      class: "devlog-review-group__frame",
+      data: { turbo: false } do %>
+  <p class="devlog-review-group__loading">Loading devlog…</p>
+<% end %>

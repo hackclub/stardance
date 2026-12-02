@@ -712,6 +712,27 @@ body:has(.certification-ysws) {
     border: none;
   }
 
+  // The <summary> that opens the on-demand recordings gallery. It wears the
+  // btn-secondary look, so only the disclosure marker needs hiding.
+  .recordings-card__toggle {
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  .recordings-card__details[open] .recordings-card__toggle {
+    margin-bottom: var(--space-m);
+  }
+
+  .recordings-card__loading {
+    margin: 0;
+    color: var(--color-space-text-muted);
+    font-size: var(--font-size-s);
+  }
+
   .detail-value {
     color: var(--color-space-text);
     font-size: var(--font-size-m);
@@ -1614,6 +1635,20 @@ body:has(.certification-ysws) {
         padding-bottom: var(--space-xl);
         border-bottom: 1px dashed var(--color-space-border);
       }
+    }
+
+    // Each devlog loads in its own Turbo Frame, and each frame holds the next
+    // one. `display: contents` lets the cards inside lay out as if the frames
+    // weren't there, so the group's gap still spaces every card evenly.
+    .devlog-review-group__frame {
+      display: contents;
+    }
+
+    .devlog-review-group__loading {
+      margin: 0;
+      color: var(--color-space-text-muted);
+      font-size: var(--font-size-s);
+      font-family: var(--font-family-sans);
     }
 
     .devlog-review-group__header {

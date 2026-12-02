@@ -826,6 +826,63 @@ module Certification
       review_rejected? ? :rejected : :approved
     end
 
+    # The first of this review's devlogs, in the order the review page shows
+    # them. See Certification::Devlog#next_in_review for the rest.
+    def first_devlog_review
+      devlog_reviews.min_by(&:id)
+    end
+
+    # Returns { post_devlog_id => { since: iso8601, before: iso8601 } } for every
+    # devlog post on this project — the stretch of time each devlog covers:
+    #   first devlog  → [review_start .. devlog.created_at]
+    #   middle devlog → [prev.created_at .. devlog.created_at]
+    #   last devlog   → [devlog.created_at .. ship_time]
+    def devlog_windows
+      ship_post  = project.ship_event_posts.find_by(postable_id: post_ship_event_id)
+      ship_time  = ship_post&.created_at || Time.current
+
+      prior_ship = project.ship_event_posts
+        .where("posts.created_at < ?", ship_post&.created_at || project.created_at)
+        .order("posts.created_at DESC").first
+      review_start = prior_ship&.created_at || Time.utc(2026, 5, 30)
+
+      all_posts = project.posts
+        .where(postable_type: "Post::Devlog")
+        .joins("INNER JOIN post_devlogs ON post_devlogs.id = posts.postable_id AND post_devlogs.deleted_at IS NULL")
+        .order("posts.created_at ASC")
+
+      last_idx = all_posts.size - 1
+
+      all_posts.each_with_index.with_object({}) do |(post, idx), windows|
+        since  = idx == 0         ? review_start               : all_posts[idx - 1].created_at
+        before = idx == last_idx  ? ship_time                  : post.created_at
+        windows[post.postable_id] = { since: since.iso8601, before: before.iso8601 }
+      end
+    end
+
+    RECORDINGS_CACHE_TTL = 1.minute
+
+    # The project owner's Hackatime uid: Lapse files timelapses under it, and
+    # Telescreen deep-links key on it.
+    def owner_hackatime_uid
+      project.memberships.owner.first&.user&.hackatime_identity&.uid
+    end
+
+    # The project's Lapse timelapses. Cached briefly, since every devlog on the
+    # review page loads in its own request and each one asks for them.
+    def lapse_timelapses
+      Rails.cache.fetch([ "ysws_review_recordings", "lapse", project_id ], expires_in: RECORDINGS_CACHE_TTL) do
+        LapseService.timelapses_for_project(hackatime_user_id: owner_hackatime_uid, project_keys: project.hackatime_keys)
+      end
+    end
+
+    # The project's Lookout recordings, cached for the same reason.
+    def lookout_recordings
+      Rails.cache.fetch([ "ysws_review_recordings", "lookout", project_id ], expires_in: RECORDINGS_CACHE_TTL) do
+        LookoutService.recordings_for_project(project)
+      end
+    end
+
     def check_and_update_unified_db_status!
       record = ::Certification::YswsAirtable.record_for(id)
       unified_record_id = record&.[]("Automation - YSWS Record ID").presence
