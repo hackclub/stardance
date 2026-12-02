@@ -185,7 +185,7 @@ class Admin::Certification::YswsController < Admin::Certification::ApplicationCo
 
     return render json: { by_devlog: {}, repo_url: nil } if @review.project.nil?
 
-    commits_by_devlog = ::Certification::CommitLoader.call(windows: @review.devlog_windows, project: @review.project)
+    commits_by_devlog = ::Certification::CommitLoader.new(@review).commits_by_devlog
 
     by_devlog = commits_by_devlog.transform_keys(&:to_s).transform_values do |commits|
       commits.map { |c|

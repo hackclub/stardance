@@ -25,20 +25,15 @@ class Admin::Certification::Ysws::DevlogsController < Admin::Certification::Appl
     @lapse_owner_uid = @review.owner_hackatime_uid
 
     window = @review.devlog_windows.slice(@devlog_review.post_devlog_id)
-    @commits = commits_in(window)
+    @commits = commits
     @lapses = recordings_in(window, @review.lapse_timelapses)
     @lookouts = recordings_in(window, @review.lookout_recordings)
   end
 
   private
 
-  def commits_in(window)
-    ::Certification::CommitLoader.call(
-      windows: window,
-      project: @review.project,
-      github_username: @repo_info&.dig(:username),
-      email: @review.user.email
-    ).fetch(@devlog_review.post_devlog_id, [])
+  def commits
+    ::Certification::CommitLoader.new(@review).commits_for(@devlog_review.post_devlog_id)
   rescue => e
     # A git host hiccup should cost this devlog its graph, not stop the devlogs
     # after it from loading.
