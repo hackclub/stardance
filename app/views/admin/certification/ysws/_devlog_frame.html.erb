@@ -1,0 +1,9 @@
+<%# A devlog card that loads itself from Ysws::DevlogsController.
+    data-turbo="false" keeps links inside it plain browser links, so Turbo
+    never steers them into the frame (how #1232 broke the review queue). %>
+<%= turbo_frame_tag devlog_review,
+      src: admin_certification_ysws_review_devlog_path(review, devlog_review),
+      class: "devlog-review-group__frame",
+      data: { turbo: false } do %>
+  <p class="placeholder-text">Loading devlog…</p>
+<% end %>

@@ -1,5 +1,10 @@
 module GitHost
   class Base
+    # Without these, Faraday waits about a minute on a stuck request, and one
+    # slow git host can hold up the page or job that asked.
+    OPEN_TIMEOUT = 5
+    READ_TIMEOUT = 15
+
     attr_reader :repo_url, :owner, :repo
 
     def initialize(repo_url)
@@ -54,6 +59,8 @@ module GitHost
 
     def http_get(url, headers: {})
       response = Faraday.get(url) do |req|
+        req.options.open_timeout = OPEN_TIMEOUT
+        req.options.timeout = READ_TIMEOUT
         req.headers["Accept"] = "application/json"
         req.headers["User-Agent"] = "Stardance/1.0"
         headers.each { |k, v| req.headers[k] = v }

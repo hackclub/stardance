@@ -48,6 +48,9 @@ module Certification
   class Ysws < ApplicationRecord
     self.table_name = "certification_ysws_reviews"
 
+    # Long enough to outlast a big review page loading its devlogs one by one.
+    RECORDINGS_CACHE_TTL = 10.minutes
+
     has_paper_trail
 
     belongs_to :reviewer, class_name: "User", optional: true
@@ -826,6 +829,43 @@ module Certification
       review_rejected? ? :rejected : :approved
     end
 
+    # The first of this review's devlogs, in the order the review page shows
+    # them. See Certification::Devlog#next_in_review for the rest.
+    def first_devlog_review
+      devlog_reviews.min_by(&:id)
+    end
+
+    # Returns { post_devlog_id => { since: iso8601, before: iso8601 } } for every
+    # devlog post on this project — the stretch of time each devlog covers:
+    #   first devlog  → [review_start .. devlog.created_at]
+    #   middle devlog → [prev.created_at .. devlog.created_at]
+    #   last devlog   → [devlog.created_at .. ship_time]
+    # Memoized: a devlog request asks for it more than once.
+    def devlog_windows
+      @devlog_windows ||= build_devlog_windows
+    end
+
+    # The project owner's Hackatime uid: Lapse files timelapses under it, and
+    # Telescreen deep-links key on it.
+    def owner_hackatime_uid
+      project.memberships.owner.first&.user&.hackatime_identity&.uid
+    end
+
+    # The project's Lapse timelapses. Cached, since every devlog on the review
+    # page loads in its own request and each one asks for them.
+    def lapse_timelapses
+      Rails.cache.fetch([ "ysws_review_recordings", "lapse", project_id ], expires_in: RECORDINGS_CACHE_TTL) do
+        LapseService.timelapses_for_project(hackatime_user_id: owner_hackatime_uid, project_keys: project.hackatime_keys)
+      end
+    end
+
+    # The project's Lookout recordings, cached for the same reason.
+    def lookout_recordings
+      Rails.cache.fetch([ "ysws_review_recordings", "lookout", project_id ], expires_in: RECORDINGS_CACHE_TTL) do
+        LookoutService.recordings_for_project(project)
+      end
+    end
+
     def check_and_update_unified_db_status!
       record = ::Certification::YswsAirtable.record_for(id)
       unified_record_id = record&.[]("Automation - YSWS Record ID").presence
@@ -833,6 +873,31 @@ module Certification
       update_column(:in_unified_db, unified_record_id) if unified_record_id.present? && in_unified_db != unified_record_id
     rescue Faraday::Error, Norairrecord::RecordNotFoundError => e
       Rails.logger.warn "[Certification::Ysws] Could not check unified DB status for ##{id}: #{e.message}"
+    end
+
+    private
+
+    def build_devlog_windows
+      ship_post  = project.ship_event_posts.find_by(postable_id: post_ship_event_id)
+      ship_time  = ship_post&.created_at || Time.current
+
+      prior_ship = project.ship_event_posts
+        .where("posts.created_at < ?", ship_post&.created_at || project.created_at)
+        .order("posts.created_at DESC").first
+      review_start = prior_ship&.created_at || Time.utc(2026, 5, 30)
+
+      all_posts = project.posts
+        .where(postable_type: "Post::Devlog")
+        .joins("INNER JOIN post_devlogs ON post_devlogs.id = posts.postable_id AND post_devlogs.deleted_at IS NULL")
+        .order("posts.created_at ASC")
+
+      last_idx = all_posts.size - 1
+
+      all_posts.each_with_index.with_object({}) do |(post, idx), windows|
+        since  = idx == 0         ? review_start               : all_posts[idx - 1].created_at
+        before = idx == last_idx  ? ship_time                  : post.created_at
+        windows[post.postable_id] = { since: since.iso8601, before: before.iso8601 }
+      end
     end
   end
 end

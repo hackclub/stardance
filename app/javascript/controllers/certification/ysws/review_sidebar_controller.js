@@ -1,15 +1,15 @@
 import { Controller } from "@hotwired/stimulus";
 
 // Transforms the review detail sidebar from sticky to a slide-out popup when
-// the first devlog becomes visible. Returns to normal when scrolling back up.
+// the devlogs section scrolls into view. Returns to normal when scrolling back up.
 //
 // Targets:
 //   - sidebar: The right sidebar element to transform
-//   - trigger: The element that triggers the transformation (first devlog)
+//   - trigger: The element that triggers the transformation (devlogs header)
 //   - toggle: The button that opens/closes the popup
 //
 // CSS Classes:
-//   - is-popup-mode: Added to sidebar when first devlog is visible
+//   - is-popup-mode: Added to sidebar when the devlogs header is visible
 //   - is-open: Added to sidebar when popup is manually opened
 
 export default class extends Controller {
@@ -23,12 +23,12 @@ export default class extends Controller {
     this.isOpen = false;
     this.popupModeActivated = false;
 
-    // Observe the trigger element (first devlog)
+    // Observe the trigger element (devlogs header)
     this.observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !this.popupModeActivated) {
-            // First devlog is visible - transform to popup mode
+            // Devlogs header is visible - transform to popup mode
             //console.log("First devlog visible - activating popup mode");
             this.popupModeActivated = true;
             this.sidebarTarget.classList.add("is-popup-mode");
@@ -40,7 +40,7 @@ export default class extends Controller {
         });
       },
       {
-        // Only trigger when first devlog is well into the viewport
+        // Only trigger when the devlogs header is well into the viewport
         // Negative top margin means element must scroll this far up before triggering
         threshold: 0.1,
         rootMargin: "-300px 0px 0px 0px",

@@ -9,6 +9,7 @@
 %>
 <main class="certification-ysws<%= " certification-ysws--in-flow" if @flow_mode %>" role="main" data-controller="<%= ysws_controllers %>" data-certification--ysws--fraud-report-review-id-value="<%= @review.id %>" data-certification--ysws--return-to-ship-cert-review-id-value="<%= @review.id %>"
       <% if @ysws_review_shortcuts %>
+        data-action="turbo:frame-load->certification--ysws--keyboard-shortcuts#decorateDevlogs"
         data-certification--ysws--keyboard-shortcuts-catalog-value="<%= Certification::YswsShortcuts::CATALOG.to_json %>"
         data-certification--ysws--keyboard-shortcuts-settings-value="<%= (current_user.preference&.ysws_shortcuts || {}).to_json %>"
         data-certification--ysws--keyboard-shortcuts-reserved-value="<%= Certification::YswsShortcuts::RESERVED.to_json %>"
@@ -144,10 +145,17 @@
       </section>
 
       <!-- Lapse / Lookout Recordings -->
+      <%# A lazy frame inside a closed <details> loads only once it is opened. %>
       <section class="review-card recordings-card">
-        <%= render "admin/certification/funding_requests/recordings",
-              timelapses: @lapse_timelapses, recordings: @lookout_recordings,
-              telescreen_uid: @lapse_owner_uid %>
+        <details class="recordings-card__details">
+          <summary class="recordings-card__toggle btn-secondary slim">Load recordings</summary>
+          <%= turbo_frame_tag "ysws_review_recordings",
+                src: admin_certification_ysws_review_recordings_path(@review),
+                loading: :lazy,
+                data: { turbo: false } do %>
+            <p class="placeholder-text">Loading recordings…</p>
+          <% end %>
+        </details>
       </section>
 
       <% if @review.project.update_description.present? %>
@@ -164,7 +172,7 @@
       <section class="review-card stats-card"
                data-controller="certification--ysws--review-totals"
                data-certification--ysws--review-totals-frozen-minutes-value="<%= @stats[:frozen_deducted_minutes] %>"
-               data-action="devlog-review:saved@window->certification--ysws--review-totals#refresh">
+               data-action="devlog-review:saved@window->certification--ysws--review-totals#refresh turbo:frame-load@document->certification--ysws--review-totals#refresh">
         <h3>Time Stats</h3>
         <div class="stats-grid">
           <div class="stat-box">
@@ -359,8 +367,9 @@
   <div style="height: 25px;"></div>
 
   <!-- Devlogs Section (Full Width) -->
+  <%# Each group renders its first devlog's frame; each devlog brings in the next. %>
   <section class="review-card devlogs-card">
-    <div class="devlogs-header">
+    <div class="devlogs-header" data-certification--ysws--review-sidebar-target="trigger">
       <h3>Devlogs (<%= @all_devlog_reviews.size %>)</h3>
     </div>
 
@@ -374,9 +383,7 @@
               <%= review_status_badge(prior_review) %>
               <span class="devlog-review-group__meta">shipped <%= prior_review.created_at.to_date %> · read-only</span>
             </div>
-            <% prior_review.devlog_reviews.each do |devlog_review| %>
-              <%= render "devlog_review", devlog_review: devlog_review, frozen: true, mac_recommendation: nil %>
-            <% end %>
+            <%= render "devlog_frame", review: @review, devlog_review: prior_review.first_devlog_review %>
           </div>
         <% end %>
 
@@ -386,9 +393,8 @@
               <span class="devlog-review-group__current-label">This review</span>
             </div>
           <% end %>
-          <% @review.devlog_reviews.each_with_index do |devlog_review, index| %>
-            <%= render "devlog_review", devlog_review: devlog_review, frozen: false, sidebar_trigger: index == 0,
-                  mac_recommendation: @mac_analysis&.recommendation_for(devlog_review.id) %>
+          <% if (first_devlog_review = @review.first_devlog_review) %>
+            <%= render "devlog_frame", review: @review, devlog_review: first_devlog_review %>
           <% end %>
         </div>
       </div>

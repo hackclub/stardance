@@ -1055,6 +1055,11 @@ Rails.application.routes.draw do
           post :return_to_ship_cert
           post :resync
         end
+
+        # The review page loads each devlog, and the recordings gallery, in its
+        # own Turbo Frame request so a huge project never times out.
+        resources :devlogs, only: :show, controller: "ysws/devlogs"
+        resource :recordings, only: :show, controller: "ysws/recordings"
       end
 
       # Admin payout management

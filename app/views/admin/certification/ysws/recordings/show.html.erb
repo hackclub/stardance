@@ -1,0 +1,5 @@
+<%= turbo_frame_tag "ysws_review_recordings" do %>
+  <%= render "admin/certification/funding_requests/recordings",
+        timelapses: @review.lapse_timelapses, recordings: @review.lookout_recordings,
+        telescreen_uid: @review.owner_hackatime_uid %>
+<% end %>

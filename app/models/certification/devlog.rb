@@ -89,6 +89,12 @@ module Certification
       approved? || rejected?
     end
 
+    # The devlog after this one in the same review, or nil for the last. The
+    # review page loads devlogs one at a time in this order.
+    def next_in_review
+      Devlog.where(ysws_review_id: ysws_review_id).where("id > ?", id).order(:id).first
+    end
+
     # Get display minutes (approved if reviewed, original if pending)
     def display_minutes
       reviewed? ? approved_minutes : original_minutes
