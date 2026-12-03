@@ -18,7 +18,7 @@
 #  fk_rails_...  (project_id => projects.id)
 #  fk_rails_...  (user_id => users.id)
 #
-# A design-stage hardware project its owner moved to Fabricate
+# A hardware project its owner moved to Fabricate
 # (fabricate.hackclub.com), Hack Club's newest hardware program. The project
 # stays on Stardance, but it can no longer ask Stardance for funding, change
 # stage or ship, so one design can't be funded by both programs.
@@ -40,4 +40,18 @@ class Project::FabricateTransfer < ApplicationRecord
 
   # Fabricate imports the project on the first visit and redirects to it after.
   def fabricate_url = "#{BASE_URL}/imports/stardance/#{project_id}"
+
+  # A moved build's devlog time Fabricate pays for, as devlog id => seconds, by
+  # Stardance's ship rules: no design-phase time, nothing before the first
+  # approved funding request, and at most MAX_PAYOUT_HOURS_PER_DEVLOG each.
+  def payable_build_seconds
+    return {} unless project.build_stage?
+
+    scope = project.devlogs.where("post_devlogs.phase IS DISTINCT FROM 'design'")
+    funded_at = project.certification_funding_requests.approved.minimum(:created_at)
+    scope = scope.where(posts: { created_at: funded_at.. }) if funded_at
+
+    cap = Post::ShipEvent::MAX_PAYOUT_SECONDS_PER_DEVLOG
+    scope.pluck(:id, Arel.sql("LEAST(COALESCE(post_devlogs.duration_seconds, 0), #{cap})")).to_h
+  end
 end

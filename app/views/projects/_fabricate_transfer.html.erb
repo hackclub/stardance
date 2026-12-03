@@ -1,4 +1,4 @@
-<%# Beside "Post a devlog": hands a design-stage hardware project to Fabricate
+<%# Beside "Post a devlog": hands a hardware project to Fabricate
     (fabricate.hackclub.com). The owner of a project that isn't waiting on a
     Stardance review gets "Move to Fabricate", which opens a popup explaining
     the move before anything happens; once moved, members get a link to it.
@@ -37,7 +37,12 @@
         <li class="fabricate-transfer__step">Its details, banner and the devlogs you posted are copied to Fabricate.</li>
         <li class="fabricate-transfer__step">If you haven't used Fabricate before, your account there is set up with your Stardance name and bio.</li>
         <li class="fabricate-transfer__step">You'll sign in to Fabricate with Hack Club and land on the project, ready to keep working on it there.</li>
-        <li class="fabricate-transfer__step fabricate-transfer__step--warning">It stays on Stardance, but it can't be submitted to Stardance for funding anymore. This can't be undone.</li>
+        <% if project.build_stage? %>
+          <li class="fabricate-transfer__step">Build time in your devlogs here counts toward your ship there: 7 chips per hour, or up to 15 with a poster, logo or video.</li>
+          <li class="fabricate-transfer__step fabricate-transfer__step--warning">It stays on Stardance, but it can't ship on Stardance anymore. This can't be undone.</li>
+        <% else %>
+          <li class="fabricate-transfer__step fabricate-transfer__step--warning">It stays on Stardance, but it can't be submitted to Stardance for funding anymore. This can't be undone.</li>
+        <% end %>
       </ul>
       <p class="fabricate-transfer__docs">
         Want to see how Fabricate works first?
