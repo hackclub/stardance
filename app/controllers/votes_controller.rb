@@ -14,7 +14,7 @@ class VotesController < ApplicationController
         return
       end
 
-      if current_user.vote_balance >= Vote::MAX_BANKED_VOTES
+      if current_user.vote_bank_full?
         @vote_blocked_reason = "You've banked #{Vote::MAX_BANKED_VOTES} votes toward future ships. Ship again to use your credit and unlock more ratings."
         return
       end
@@ -26,6 +26,7 @@ class VotesController < ApplicationController
     balance = current_user&.vote_balance.to_i
     @ratings_needed = [ -balance, 0 ].max
     @banked_votes = [ balance, 0 ].max
+    @unlimited_voting = current_user&.unlimited_voting?
   end
 
   def create

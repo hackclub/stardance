@@ -18,21 +18,33 @@
           <%= @ratings_needed.positive? ? "Ratings needed for payout" : "Votes banked" %>
           <span class="vote-page__info-hint"
                 data-controller="tooltip"
-                data-tooltip-message-value="<%= @ratings_needed.positive? ? "Clear your vote deficit to unlock payout." : "Bank up to #{Vote::MAX_BANKED_VOTES} votes toward future ships." %>"
+                data-tooltip-message-value="<%= if @ratings_needed.positive?
+                                                  "Clear your vote deficit to unlock payout."
+                                                elsif @unlimited_voting
+                                                  "You have unlimited voting: every rating is banked toward future ships."
+                                                else
+                                                  "Bank up to #{Vote::MAX_BANKED_VOTES} votes toward future ships."
+                                                end %>"
                 data-tooltip-position-value="bottom"
                 tabindex="0"
                 aria-label="What does this mean?">?</span>
         </span>
         <div class="vote-page__info-right">
           <span class="vote-page__info-count">
-            <%= @ratings_needed.positive? ? "#{@ratings_needed} left" : "#{@banked_votes} / #{Vote::MAX_BANKED_VOTES}" %>
+            <% if @ratings_needed.positive? %>
+              <%= @ratings_needed %> left
+            <% elsif @unlimited_voting %>
+              <%= @banked_votes %> banked
+            <% else %>
+              <%= @banked_votes %> / <%= Vote::MAX_BANKED_VOTES %>
+            <% end %>
           </span>
           <%= link_to my_ratings_path, class: "vote-page__past-ratings" do %>
             Past ratings →
           <% end %>
         </div>
       </div>
-      <% unless @ratings_needed.positive? %>
+      <% unless @ratings_needed.positive? || @unlimited_voting %>
         <progress class="vote-page__info-progress"
                   value="<%= @banked_votes %>"
                   max="<%= Vote::MAX_BANKED_VOTES %>"></progress>

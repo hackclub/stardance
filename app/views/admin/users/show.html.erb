@@ -373,6 +373,18 @@
         <% end %>
       <% end %>
 
+      <% if policy(@user).manage_unlimited_voting? %>
+        <% if @user.unlimited_voting_granted? %>
+          <%= button_to "Remove unlimited voting", admin_user_unlimited_voting_path(@user), method: :delete,
+              form: { onsubmit: "return confirm(#{("Cap #{@user.display_name}'s banked votes at #{Vote::MAX_BANKED_VOTES} again?").to_json})" } %>
+        <% elsif Vote::VoterChannel.member?(@user.slack_id) %>
+          <p>Unlimited voting via #stardance-voters</p>
+        <% else %>
+          <%= button_to "Grant unlimited voting", admin_user_unlimited_voting_path(@user),
+              form: { onsubmit: "return confirm(#{("Let #{@user.display_name} keep voting past the #{Vote::MAX_BANKED_VOTES}-vote bank cap?").to_json})" } %>
+        <% end %>
+      <% end %>
+
       <% if policy(@user).unlock_shop? %>
         <% if Flipper.enabled?(:shop_unlocked, @user) %>
           <%= button_to "Remove shop unlock", admin_user_shop_unlock_path(@user), method: :delete,
