@@ -1,0 +1,17 @@
+header ":siren1: Vote by Sunday 23:59 UTC or your Stardust lapses :siren1:"
+
+project_labels = project_titles.map { |title| "*#{title}*" }.to_sentence
+
+section "Your payout for #{project_labels} is ready, but it is *on hold* because you owe votes.", markdown: true
+
+divider
+
+section "You must cast *#{pluralize(votes_needed, 'more vote')}* by *#{deadline}*. If you don't, this Stardust *lapses permanently*. There are no extensions.", markdown: true
+
+section "Every ship costs #{Post::ShipEvent::VOTE_COST_PER_SHIP} votes and every vote you cast gives one back. Clear your deficit and your payout goes out automatically.", markdown: true
+
+divider
+
+context [
+  mrkdwn_text("Vote now: <https://stardance.hackclub.com/votes/new|Vote on projects>")
+]

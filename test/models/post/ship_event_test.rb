@@ -23,6 +23,8 @@
 #  payout_basis_vote_ids      :bigint           default([]), not null, is an Array
 #  payout_blessing            :string
 #  payout_curve_version       :string
+#  payout_lapsed_at           :datetime
+#  payout_lapses_at           :datetime
 #  review_instructions        :text
 #  storytelling_median        :decimal(5, 2)
 #  storytelling_percentile    :decimal(5, 2)
@@ -198,6 +200,40 @@ class Post::ShipEventTest < ActiveSupport::TestCase
       ship.issue_payout!
       ship.issue_payout!
     end
+  end
+
+  test "lapses a held payout once its deadline passes and the owner still owes votes" do
+    ship = create_ship_event(hours: 2, vote_count: Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT)
+    @owner.update!(vote_balance: -3)
+    ship.reload.update!(payout_lapses_at: 1.hour.from_now)
+
+    Post::ShipEvent.lapse_overdue_vote_deficit_payouts!
+    assert_nil ship.reload.payout_lapsed_at
+
+    travel 2.hours do
+      Post::ShipEvent.lapse_overdue_vote_deficit_payouts!
+    end
+    assert ship.reload.payout_lapsed?
+
+    @owner.update!(vote_balance: 0)
+    ship.reload.refresh_payout_score!
+    assert_no_difference -> { @owner.ledger_entries.count } do
+      travel Post::ShipEvent::Payouts::PAYOUT_REVIEW_WINDOW + 3.hours do
+        ship.issue_payout!
+        ship.issue_payout!
+      end
+    end
+    assert_nil ship.reload.payout
+    assert_not_includes Post::ShipEvent.ready_for_payout, ship
+  end
+
+  test "does not lapse a payout whose owner cleared the deficit before the deadline" do
+    ship = create_ship_event(hours: 2, vote_count: Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT)
+    ship.reload.update!(payout_lapses_at: 1.hour.ago)
+
+    Post::ShipEvent.lapse_overdue_vote_deficit_payouts!
+
+    assert_not ship.reload.payout_lapsed?
   end
 
   test "issue_payout! is idempotent" do

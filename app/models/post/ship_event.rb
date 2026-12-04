@@ -23,6 +23,8 @@
 #  payout_basis_vote_ids      :bigint           default([]), not null, is an Array
 #  payout_blessing            :string
 #  payout_curve_version       :string
+#  payout_lapsed_at           :datetime
+#  payout_lapses_at           :datetime
 #  review_instructions        :text
 #  storytelling_median        :decimal(5, 2)
 #  storytelling_percentile    :decimal(5, 2)

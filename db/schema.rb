@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_190353) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_183427) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -990,6 +990,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_190353) do
     t.bigint "payout_basis_vote_ids", default: [], null: false, array: true
     t.string "payout_blessing"
     t.string "payout_curve_version"
+    t.datetime "payout_lapsed_at"
+    t.datetime "payout_lapses_at"
     t.text "review_instructions"
     t.decimal "storytelling_median", precision: 5, scale: 2
     t.decimal "storytelling_percentile", precision: 5, scale: 2
