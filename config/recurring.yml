@@ -24,6 +24,12 @@ production:
     schedule: every hour at minute 42
     description: "Delete user data exports and attached ZIPs after seven days"
 
+  ship_event_payout_lapse:
+    class: ShipEventPayoutLapseJob
+    schedule: every minute
+    concurrency: 1
+    description: "Lapse vote-deficit payouts whose deadline passed while the owner still owes votes"
+
   refresh_ship_funnel:
     class: ShipFunnelRefreshJob
     args: [ { force: true } ]

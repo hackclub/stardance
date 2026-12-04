@@ -18,6 +18,7 @@ module Post::ShipEvent::Payouts
 
     scope :approved, -> { where(certification_status: "approved") }
     scope :unpaid, -> { where(payout: nil) }
+    scope :payout_not_lapsed, -> { where(payout_lapsed_at: nil) }
     scope :voting_payout_path, -> {
       left_outer_joins(:mission_submission)
         .where(
@@ -31,7 +32,7 @@ module Post::ShipEvent::Payouts
     # refresh_payouts! actually iterates, so it has to exempt it too or the
     # flat hardware payout is never issued by the automated sweep.
     scope :ready_for_payout, -> {
-      approved.unpaid.voting_payout_path
+      approved.unpaid.payout_not_lapsed.voting_payout_path
         .left_outer_joins(post: :project)
         .where(
           Vote.countable_count_gteq(Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT)
@@ -54,6 +55,16 @@ module Post::ShipEvent::Payouts
         ship_event.refresh_payout_score!(sample)
         ship_event.issue_payout!
       end
+    end
+
+    # A payout held for a vote deficit can be given a deadline
+    # (payout_lapses_at). Once it passes, the payout lapses if the owner still
+    # owes votes, and the ship is never paid.
+    def lapse_overdue_vote_deficit_payouts!
+      unpaid.payout_not_lapsed
+        .where(payout_lapses_at: ..Time.current)
+        .includes(post: :user)
+        .find_each(&:lapse_payout_if_held_for_vote_deficit!)
     end
 
     def payout_score_sample
@@ -159,7 +170,7 @@ module Post::ShipEvent::Payouts
   def issue_payout(force: false)
     return false unless self.class.payout_feature_enabled?(payout_recipient)
 
-    if payout_ready_except_vote_balance? && vote_balance_blocked?
+    if held_for_vote_deficit?
       notify_vote_deficit
       return false
     end
@@ -213,6 +224,20 @@ module Post::ShipEvent::Payouts
 
   def payout_recipient
     post&.user
+  end
+
+  def held_for_vote_deficit?
+    payout_ready_except_vote_balance? && vote_balance_blocked?
+  end
+
+  def payout_lapsed?
+    payout_lapsed_at.present?
+  end
+
+  def lapse_payout_if_held_for_vote_deficit!
+    return false unless held_for_vote_deficit?
+
+    update!(payout_lapsed_at: Time.current)
   end
 
   # Overrides let the admin phase-correction preview use the real accounting
@@ -376,6 +401,7 @@ module Post::ShipEvent::Payouts
     def payout_ready_except_vote_balance?
       certification_status == "approved" &&
         payout.blank? &&
+        !payout_lapsed? &&
         voting_payout_path? &&
         (hardware_payout? || votes.payout_countable.count >= Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT) &&
         payout_recipient.present?
@@ -511,6 +537,7 @@ module Post::ShipEvent::Payouts
       blockers = []
       blockers << "Not approved" unless certification_status == "approved"
       blockers << "Already paid" if payout.present?
+      blockers << "Payout lapsed: vote deficit not cleared by the deadline" if payout_lapsed?
       blockers << "Static prize path" unless voting_payout_path?
       # Hardware is never rated, so a vote count it can't reach isn't a blocker -
       # showing one tells the builder to collect ratings that are never assigned.
