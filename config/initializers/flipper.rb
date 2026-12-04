@@ -27,6 +27,7 @@ Rails.application.config.after_initialize do
         shop_backlogged
         grant_stardust
         voting_locked
+        unlimited_voting
         fraud_daily_summary
         shop_order_daily_summary
         shipping

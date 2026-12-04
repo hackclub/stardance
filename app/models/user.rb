@@ -202,6 +202,16 @@ class User < ApplicationRecord
   # new reviews stop counting: anything already banked still pays out.
   def fraud_review_payouts_disabled? = fraud_review_payouts_disabled_at.present?
 
+  # Unlimited voters keep rating past the banked-vote cap; every rating still
+  # counts toward their vote balance. Granted per user in admin, or by being in
+  # #stardance-voters.
+  def unlimited_voting? = unlimited_voting_granted? || Vote::VoterChannel.member?(slack_id)
+
+  def unlimited_voting_granted? = Flipper.enabled?(:unlimited_voting, self)
+
+  # Checks the cap first so the Slack lookup only runs for full banks.
+  def vote_bank_full? = vote_balance >= Vote::MAX_BANKED_VOTES && !unlimited_voting?
+
   enum :experience_level, {
     none: "none",
     little: "little",

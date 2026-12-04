@@ -108,6 +108,37 @@ class VotesControllerTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "banked #{Vote::MAX_BANKED_VOTES} votes"
     end
 
+    test "voter with unlimited voting keeps rating past the future ship credit limit" do
+      Flipper.enable(:unlimited_voting, @voter)
+      @voter.update!(vote_balance: Vote::MAX_BANKED_VOTES)
+
+      get new_rate_url
+      assignment = current_assignment
+      assert_not_nil assignment
+      assert_includes response.body, "#{Vote::MAX_BANKED_VOTES} banked"
+
+      post votes_path, params: {
+        vote_assignment_id: assignment.id,
+        vote: valid_scores.merge(reason: VotesControllerTest::VALID_REASON)
+      }
+
+      assert_redirected_to new_rate_path
+      assert_equal Vote::MAX_BANKED_VOTES + 1, @voter.reload.vote_balance
+    ensure
+      Flipper.disable(:unlimited_voting, @voter)
+    end
+
+    test "members of #stardance-voters keep rating past the future ship credit limit" do
+      @voter.update!(vote_balance: Vote::MAX_BANKED_VOTES)
+
+      Vote::VoterChannel.stub(:member_ids, [ @voter.slack_id ]) do
+        get new_rate_url
+      end
+
+      assert_not_nil current_assignment
+      assert_includes response.body, "#{Vote::MAX_BANKED_VOTES} banked"
+    end
+
     test "submitting a vote stores readable telemetry on the vote" do
       get new_rate_url
       assignment = current_assignment

@@ -1,6 +1,6 @@
 class Admin::UserPolicy < ApplicationPolicy
   def index?
-    user&.admin? || user&.fraud_dept? || user&.helper? || user&.nda_helper?
+    user&.admin? || user&.fraud_dept? || user&.helper? || user&.nda_helper? || user&.vote_manager?
   end
 
   def show?
@@ -64,6 +64,10 @@ class Admin::UserPolicy < ApplicationPolicy
 
   def set_vote_balance?
     user&.admin? || user&.fraud_dept?
+  end
+
+  def manage_unlimited_voting?
+    user&.admin? || user&.vote_manager?
   end
 
   def manage_ysws_override?
