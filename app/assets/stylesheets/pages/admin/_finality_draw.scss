@@ -145,6 +145,24 @@
   &__warning {
     font-size: var(--font-size-xs);
   }
+  &__winner-status {
+    display: inline-block;
+    padding: var(--space-xxxs) var(--space-xs);
+    border: 2px solid currentColor;
+    border-radius: var(--profile-radius);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+
+    &--valid {
+      color: var(--color-brand-mint);
+    }
+    &--pending {
+      color: var(--color-brand-blue);
+    }
+    &--invalid {
+      color: var(--color-brand-salmon);
+    }
+  }
   &__warning {
     color: var(--color-brand-salmon);
   }

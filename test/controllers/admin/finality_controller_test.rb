@@ -130,14 +130,43 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
 
       get admin_finality_path(prize: "vip")
       assert_select ".finality-draw__contact .badge", text: "1 approved · 1 awaiting review"
+      assert_select ".finality-draw__winner-status--pending", text: "Not reviewed yet", count: 1
+
+      second_ship.update!(certification_status: "pending")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--pending", text: "Not reviewed yet", count: 1
+
+      second_ship.update!(certification_status: "approved")
+      later_ship.update!(certification_status: "rejected")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--valid", text: "Valid winner", count: 1
+
+      @owner.update!(banned: true)
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+      @owner.update!(banned: false)
+
+      second_ship.update!(certification_status: "rejected")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+
+      @ship_event.update!(certification_status: "pending")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
 
       [ @ship_event, second_ship ].each { |ship| ship.update!(certification_status: "rejected") }
       get admin_finality_path(prize: "vip")
       assert_select ".finality-draw__contact .badge", text: "2 entries rejected"
 
+      @ship_event.update!(certification_status: "approved")
+      second_ship.update!(certification_status: "misfiled")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+
       second_ship.post.destroy!
       get admin_finality_path(prize: "vip")
-      assert_select ".finality-draw__history .badge", text: /1 rejected · 1 removed/
+      assert_select ".finality-draw__history .badge", text: /1 approved · 1 removed/
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
     end
   end
 
