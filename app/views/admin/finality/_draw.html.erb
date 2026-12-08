@@ -59,6 +59,7 @@
               <div class="finality-draw__contact">
                 <div>
                   <%= link_to selection.user.display_name, admin_user_path(selection.user) %>
+                  <%= winner_status_badge(selection, @entry_reviews[selection.user_id]) %>
                   <span class="badge"><%= entry_review_label(@entry_reviews[selection.user_id]) %></span>
                 </div>
                 <% if selection.user.email.present? %><%= mail_to selection.user.email, class: "finality-draw__email" %><% end %>
