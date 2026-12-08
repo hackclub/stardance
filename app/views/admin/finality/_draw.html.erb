@@ -57,7 +57,11 @@
             <span class="finality-draw__rank"><%= slot %></span>
             <% if selection %>
               <div class="finality-draw__contact">
-                <%= link_to selection.user.display_name, admin_user_path(selection.user) %>
+                <div>
+                  <%= link_to selection.user.display_name, admin_user_path(selection.user) %>
+                  <%= winner_status_badge(selection, @entry_reviews[selection.user_id]) %>
+                  <span class="badge"><%= entry_review_label(@entry_reviews[selection.user_id]) %></span>
+                </div>
                 <% if selection.user.email.present? %><%= mail_to selection.user.email, class: "finality-draw__email" %><% end %>
                 <% if selection.user.banned? %><strong class="finality-draw__warning">Currently banned — review before contacting</strong><% end %>
               </div>
@@ -91,6 +95,7 @@
         <% @selections.each do |selection| %>
           <li>
             <strong><%= selection.label %></strong> — <%= link_to selection.user.display_name, admin_user_path(selection.user) %>
+            <span class="badge">Current reviews · <%= entry_review_label(@entry_reviews[selection.user_id]) %></span>
             <span>selected by <%= selection.selected_by.display_name %> on <%= selection.created_at.in_time_zone(Finality::TIME_ZONE).strftime("%b %-d, %-l:%M:%S %p %Z") %>
               (<%= selection.entry_count %> of <%= selection.pool_entry_count %> available entries)</span>
             <% if selection.voided_at? %>

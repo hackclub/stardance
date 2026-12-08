@@ -63,6 +63,19 @@ class Finality::RaffleDraw < ApplicationRecord
     end
   end
 
+  # Start from the frozen entries so a later rejection or removal is still visible to admins.
+  def entry_review_counts(user_ids)
+    counts = {}
+    entries.where(user_id: user_ids).left_joins(ship_event: :post)
+           .pluck(:user_id, "posts.id", "post_ship_events.certification_status").each do |user_id, post_id, status|
+      status = "removed" if post_id.nil?
+      status = "awaiting review" if status.blank? || status == "pending"
+      counts[user_id] ||= Hash.new(0)
+      counts[user_id][status] += 1
+    end
+    counts
+  end
+
   # Recheck bans and rejected/deleted ships without admitting new entries into
   # the frozen pool. Every previous selection (including rerolls) is excluded.
   def available_entry_counts

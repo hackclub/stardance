@@ -117,6 +117,59 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
     Flipper.disable(Finality::RAFFLE_FEATURE_FLAG)
   end
 
+  test "drawn participants show current reviews for only their frozen entries" do
+    sign_in @admin
+    second_ship = Post::ShipEvent.create!(body: "Second ship", uploading_attachments: true, certification_status: nil)
+    Post.create!(project: @ship_event.project, user: @owner, postable: second_ship, created_at: @ship_event.post.created_at)
+
+    travel_to Finality.window.end + 1.day do
+      post freeze_pool_admin_finality_path
+      post roll_admin_finality_path, params: { prize_key: "vip" }
+      later_ship = Post::ShipEvent.create!(body: "Outside the frozen pool", uploading_attachments: true, certification_status: "approved")
+      Post.create!(project: @ship_event.project, user: @owner, postable: later_ship, created_at: @ship_event.post.created_at)
+
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__contact .badge", text: "1 approved · 1 awaiting review"
+      assert_select ".finality-draw__winner-status--pending", text: "Not reviewed yet", count: 1
+
+      second_ship.update!(certification_status: "pending")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--pending", text: "Not reviewed yet", count: 1
+
+      second_ship.update!(certification_status: "approved")
+      later_ship.update!(certification_status: "rejected")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--valid", text: "Valid winner", count: 1
+
+      @owner.update!(banned: true)
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+      @owner.update!(banned: false)
+
+      second_ship.update!(certification_status: "rejected")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+
+      @ship_event.update!(certification_status: "pending")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+
+      [ @ship_event, second_ship ].each { |ship| ship.update!(certification_status: "rejected") }
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__contact .badge", text: "2 entries rejected"
+
+      @ship_event.update!(certification_status: "approved")
+      second_ship.update!(certification_status: "misfiled")
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+
+      second_ship.post.destroy!
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__history .badge", text: /1 approved · 1 removed/
+      assert_select ".finality-draw__winner-status--invalid", text: "Invalid winner", count: 1
+    end
+  end
+
   test "admin gets a useful message when drawing before pool preparation" do
     sign_in @admin
     post roll_admin_finality_path, params: { prize_key: "vip" }
