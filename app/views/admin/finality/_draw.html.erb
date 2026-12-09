@@ -68,6 +68,7 @@
                   <span class="badge"><%= entry_review_label(@entry_reviews[selection.user_id]) %></span>
                 </div>
                 <% if selection.user.email.present? %><%= mail_to selection.user.email, class: "finality-draw__email" %><% end %>
+                <span class="finality-draw__slack-id">Slack ID: <%= selection.user.slack_id.presence || "Not linked" %></span>
                 <% if selection.user.banned? %><strong class="finality-draw__warning">Currently banned — review before contacting</strong><% end %>
               </div>
               <span><%= pluralize(selection.entry_count, "entry") %></span>
