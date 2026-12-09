@@ -211,4 +211,43 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
       assert_match(/Choose a valid prize/, flash[:alert])
     end
   end
+
+  test "copy list contains only current valid winners with Slack IDs for the selected prize" do
+    sign_in @admin
+    states = %w[approved pending rejected banned unlinked rerolled other_prize]
+    candidates = states.map do |state|
+      person = create_user(slack_id: "U_COPY_#{state.upcase}", display_name: "copy_#{state}", hca_linked: false)
+      ship = Post::ShipEvent.create!(body: "Copy list ship", uploading_attachments: true, certification_status: "approved")
+      Post.create!(project: @ship_event.project, user: person, postable: ship, created_at: @ship_event.post.created_at)
+      [ person, ship, state ]
+    end
+
+    travel_to Finality.window.end + 1.day do
+      draw = Finality::RaffleDraw.freeze_pool!(actor: @admin)
+      # Create in reverse slot order to verify the clipboard follows displayed slots.
+      draw.selections.create!(user: @owner, selected_by: @admin, prize_key: "kennedy", slot: 10, entry_count: 1, pool_entry_count: 8)
+      candidates.each_with_index do |(person, ship, state), index|
+        selection = draw.selections.create!(user: person, selected_by: @admin,
+                                           prize_key: state == "other_prize" ? "vip" : "kennedy",
+                                           slot: state == "other_prize" ? 1 : index + 1, entry_count: 1, pool_entry_count: 8)
+        ship.update!(certification_status: state) if state.in?(%w[pending rejected])
+        person.update!(banned: true) if state == "banned"
+        person.update!(slack_id: nil) if state == "unlinked"
+        selection.update!(voided_at: Time.current, voided_by: @admin, void_reason: "Replaced") if state == "rerolled"
+      end
+
+      get admin_finality_path(prize: "kennedy")
+      assert_response :success
+      assert_select "button[data-copy-text-value]:not([disabled])", text: "Copy valid winners' Slack IDs (2)" do |buttons|
+        assert_equal "U_COPY_APPROVED\n#{@owner.slack_id}", buttons.sole["data-copy-text-value"]
+        assert_equal "click->copy#copy", buttons.sole["data-action"]
+      end
+
+      get admin_finality_path(prize: "vip")
+      assert_select "button[data-copy-text-value=?]:not([disabled])", "U_COPY_OTHER_PRIZE", count: 1
+
+      get admin_finality_path(prize: "xbox")
+      assert_select "button[data-copy-text-value=''][disabled]", text: "Copy valid winners' Slack IDs (0)"
+    end
+  end
 end
