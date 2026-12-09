@@ -47,6 +47,11 @@
                     params: { prize_key: @prize[:key] }, class: "action-btn action-btn--small action-btn--primary",
                     disabled: !@draw&.frozen_at? || remaining.zero? || @available_count.zero? %>
       <p class="finality-draw__status">Saved automatically. Refreshing keeps these results. No automatic notifications or fulfillment.</p>
+      <%= button_to "Keep valid winners & reroll others", reroll_unverified_admin_finality_path,
+                    params: { prize_key: @prize[:key] }, class: "action-btn action-btn--small action-btn--secondary",
+                    disabled: !@draw&.frozen_at?,
+                    form: { data: { turbo_confirm: "Keep valid winners for this prize and remove all invalid or unreviewed winners? Replacements must have every frozen entry approved. Unfilled spots stay empty if there are not enough valid candidates. Removed people are excluded from later draws." } } %>
+      <p class="finality-draw__status">For this prize only: keeps valid winners, replaces invalid and unreviewed winners, and fills empty spots using fully approved entries. If valid candidates run out, spots stay empty. Every removal is saved in the history below.</p>
     </div>
     <div class="finality-draw__results">
       <div class="finality-draw__result-heading"><h3>Selected people</h3><span>review before contacting</span></div>

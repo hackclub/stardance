@@ -73,6 +73,8 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       post reroll_admin_finality_path, params: { selection_id: 1, reason: "Try" }
       assert_response :not_found
+      post reroll_unverified_admin_finality_path, params: { prize_key: "vip" }
+      assert_response :not_found
     end
   end
 
@@ -175,5 +177,38 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
     post roll_admin_finality_path, params: { prize_key: "vip" }
     assert_redirected_to admin_finality_path(prize: "vip")
     assert_match(/Freeze the raffle entry pool/, flash[:alert])
+  end
+
+  test "admin can keep valid winners and reroll the rest with visible history" do
+    sign_in @admin
+    travel_to Finality.window.end + 1.day do
+      post freeze_pool_admin_finality_path
+      post roll_admin_finality_path, params: { prize_key: "vip" }
+      @ship_event.update!(certification_status: "pending")
+
+      get admin_finality_path(prize: "vip")
+      assert_select "form[action=?] button:not([disabled])", reroll_unverified_admin_finality_path, text: "Keep valid winners & reroll others"
+      post reroll_unverified_admin_finality_path, params: { prize_key: "vip" }
+
+      assert_redirected_to admin_finality_path(prize: "vip")
+      assert_match(/1 invalid or unreviewed winners removed/, flash[:notice])
+      assert_match(/2 spots remain empty/, flash[:notice])
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__history", text: /Valid-winners-only reroll: not reviewed yet/
+      assert_select ".finality-draw__contact", count: 0
+    end
+  end
+
+  test "bulk reroll handles missing pool and invalid prize" do
+    sign_in @admin
+    post reroll_unverified_admin_finality_path, params: { prize_key: "vip" }
+    assert_redirected_to admin_finality_path(prize: "vip")
+    assert_match(/Freeze the raffle entry pool/, flash[:alert])
+
+    travel_to Finality.window.end + 1.day do
+      post freeze_pool_admin_finality_path
+      post reroll_unverified_admin_finality_path, params: { prize_key: "made-up" }
+      assert_match(/Choose a valid prize/, flash[:alert])
+    end
   end
 end

@@ -54,6 +54,21 @@ class Finality::RaffleConcurrencyTest < ActiveSupport::TestCase
     assert_equal 1, previous.versions.where(event: "reroll_raffle_selection").count
   end
 
+  test "simultaneous bulk rerolls replace each nonvalid winner only once" do
+    draw = Finality::RaffleDraw.freeze_pool!(actor: @admin)
+    SecureRandom.stub(:random_number, 0) { draw.roll!(prize_key: "vip", actor: @admin) }
+    @ships[0..1].each { |ship| ship.update!(certification_status: "pending") }
+
+    results = race { Finality::RaffleDraw.current.reroll_unverified!(prize_key: "vip", actor: @admin) }
+
+    assert_equal [ 0, 2 ], results.map { |result| result[:removed] }.sort
+    assert_equal [ 0, 2 ], results.map { |result| result[:selected] }.sort
+    assert_equal 4, draw.selections.count
+    assert_equal 2, draw.selections.active.count
+    assert_equal 2, draw.selections.active.distinct.count(:user_id)
+    assert_equal 2, PaperTrail::Version.where(item_type: "Finality::RaffleSelection", event: "reroll_raffle_selection").count
+  end
+
   private
 
   def race(&work)

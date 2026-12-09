@@ -8,4 +8,5 @@ class Admin::FinalityPolicy < ApplicationPolicy
   def freeze_pool? = show?
   def roll? = show?
   def reroll? = show?
+  def reroll_unverified? = show?
 end

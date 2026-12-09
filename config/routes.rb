@@ -710,6 +710,7 @@ Rails.application.routes.draw do
       post :freeze_pool
       post :roll
       post :reroll
+      post :reroll_unverified
     end
     # Sections load lazily so one slow data source can't hold up the page.
     get    "mega_dashboard",                   to: "mega_dashboard#show",        as: :mega_dashboard
