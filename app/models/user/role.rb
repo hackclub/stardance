@@ -19,7 +19,7 @@ class User
       new(9, :raffle_admin, "Can manage the referral raffle: weeks, draws, participants, and referrals"),
       new(11, :workshop_manager, "Can create and manage workshops and see their RSVPs and attendees"),
       new(12, :nda_helper, "NDA-covered helper with read-only access to some data that requires NDA"),
-      new(15, :vote_manager, "Can look up users (no PII) and grant or remove their unlimited voting")
+      new(15, :vote_manager, "Can look up users (no PII), see their votes and the voting dashboards, and grant or remove their unlimited voting")
     ].freeze
 
     self::SLUGGED = self::ALL.index_by(&:name).freeze
