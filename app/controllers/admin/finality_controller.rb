@@ -16,15 +16,16 @@ module Admin
       @participant_count = @ship_events.select { |ship| @raffle_entry_ids.include?(ship.id) }.map { |ship| ship.post.user_id }.uniq.size
       @draw = Finality::RaffleDraw.current
       @prize = Finality.raffle_prize(params[:prize]) || Finality::RAFFLE_PRIZES.first
-      @selections = @draw ? @draw.selections.includes(:user, :selected_by, :voided_by).order(created_at: :desc, id: :desc).to_a : []
+      @selections = @draw ? @draw.selections.includes(:user, :selected_by, :voided_by, :shop_order).order(created_at: :desc, id: :desc).to_a : []
       @entry_reviews = @draw.entry_review_counts(@selections.map(&:user_id)) if @selections.any?
       @active_selections = @selections.reject(&:voided_at?)
       @prize_selections = @active_selections.select { |selection| selection.prize_key == @prize[:key] }.index_by(&:slot)
-      @valid_winner_slack_ids = @prize_selections.values.sort_by(&:slot).filter_map do |selection|
-        next unless Finality::RaffleDraw.winner_status(@entry_reviews[selection.user_id], banned: selection.user.banned?) == :valid
-
-        selection.user.slack_id.presence
+      @valid_selections = @prize_selections.values.sort_by(&:slot).select do |selection|
+        Finality::RaffleDraw.winner_status(@entry_reviews[selection.user_id], banned: selection.user.banned?) == :valid
       end
+      @valid_winner_slack_ids = @valid_selections.filter_map { |selection| selection.user.slack_id.presence }
+      @prize_order_count = @valid_selections.count { |selection| selection.shop_order_id.nil? }
+      @prize_shop_items = ShopItem.enabled.order(:name)
       @available_count = @draw&.frozen_at? ? @draw.available_entry_counts.size : @participant_count
     end
 
@@ -77,6 +78,16 @@ module Admin
       notice = "#{result[:removed]} invalid or unreviewed winners removed. #{result[:selected]} valid winners selected. " \
                "#{result[:unfilled]} spots remain empty. Nobody has been notified."
       redirect_to admin_finality_path(prize: params[:prize_key]), notice: notice, status: :see_other
+    rescue Finality::RaffleDraw::Error => error
+      redirect_to admin_finality_path(prize: params[:prize_key]), alert: error.message, status: :see_other
+    end
+
+    def create_prize_orders
+      authorize :finality
+
+      count = prepared_draw.create_prize_orders!(prize_key: params[:prize_key], shop_item_id: params[:shop_item_id], actor: current_user)
+      redirect_to admin_finality_path(prize: params[:prize_key]),
+                  notice: "#{count} free prize orders created in Awaiting periodical fulfillment. Existing orders were kept.", status: :see_other
     rescue Finality::RaffleDraw::Error => error
       redirect_to admin_finality_path(prize: params[:prize_key]), alert: error.message, status: :see_other
     end

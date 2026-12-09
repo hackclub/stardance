@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_183427) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -463,10 +463,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_183427) do
     t.text "void_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "shop_order_id"
     t.index ["draw_id", "prize_key", "slot"], name: "finality_raffle_one_active_selection_per_slot", unique: true, where: "(voided_at IS NULL)"
     t.index ["draw_id", "user_id"], name: "finality_raffle_one_prize_per_person", unique: true, where: "(voided_at IS NULL)"
     t.index ["draw_id"], name: "index_finality_raffle_selections_on_draw_id"
     t.index ["selected_by_id"], name: "index_finality_raffle_selections_on_selected_by_id"
+    t.index ["shop_order_id"], name: "index_finality_raffle_selections_on_shop_order_id", unique: true
     t.index ["user_id"], name: "index_finality_raffle_selections_on_user_id"
     t.index ["voided_by_id"], name: "index_finality_raffle_selections_on_voided_by_id"
     t.check_constraint "slot > 0 AND entry_count > 0 AND pool_entry_count >= entry_count", name: "finality_raffle_positive_counts"
@@ -2086,6 +2088,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_183427) do
   add_foreign_key "finality_raffle_entries", "finality_raffle_draws", column: "draw_id"
   add_foreign_key "finality_raffle_entries", "users"
   add_foreign_key "finality_raffle_selections", "finality_raffle_draws", column: "draw_id"
+  add_foreign_key "finality_raffle_selections", "shop_orders"
   add_foreign_key "finality_raffle_selections", "users"
   add_foreign_key "finality_raffle_selections", "users", column: "selected_by_id"
   add_foreign_key "finality_raffle_selections", "users", column: "voided_by_id"

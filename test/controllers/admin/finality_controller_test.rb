@@ -75,6 +75,8 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       post reroll_unverified_admin_finality_path, params: { prize_key: "vip" }
       assert_response :not_found
+      post create_prize_orders_admin_finality_path, params: { prize_key: "vip", shop_item_id: shop_items(:one).id }
+      assert_response :not_found
     end
   end
 
@@ -209,6 +211,49 @@ class Admin::FinalityControllerTest < ActionDispatch::IntegrationTest
       post freeze_pool_admin_finality_path
       post reroll_unverified_admin_finality_path, params: { prize_key: "made-up" }
       assert_match(/Choose a valid prize/, flash[:alert])
+    end
+  end
+
+  test "admin creates free prize orders in the normal fulfillment queue and sees order links" do
+    item = shop_items(:one)
+    item.update!(name: "Raffle prize", description: "Prize", type: "ShopItem::SpecialFulfillmentItem", ticket_cost: 500, enabled: true)
+    sign_in @admin
+    travel_to Finality.window.end + 1.day do
+      post freeze_pool_admin_finality_path
+      post roll_admin_finality_path, params: { prize_key: "vip" }
+      get admin_finality_path(prize: "vip")
+      assert_select "form[action=?] select[name=shop_item_id]", create_prize_orders_admin_finality_path
+      assert_select "button[type=submit]:not([disabled])", text: "Create free prize orders (1)"
+
+      HCAService.stub(:identity!, { "addresses" => [ { "country" => "US", "primary" => true } ] }) do
+        assert_difference "ShopOrder.count", 1 do
+          post create_prize_orders_admin_finality_path, params: { prize_key: "vip", shop_item_id: item.id }
+        end
+      end
+      assert_redirected_to admin_finality_path(prize: "vip")
+      assert_match(/1 free prize orders created/, flash[:notice])
+      order = Finality::RaffleDraw.current.selections.sole.shop_order
+      assert order.awaiting_periodical_fulfillment?
+      assert_equal 0, order.frozen_item_price
+      get admin_finality_path(prize: "vip")
+      assert_select ".finality-draw__contact a[href=?]", admin_shop_order_path(order)
+      assert_select "button[type=submit][disabled]", text: "Create free prize orders (0)"
+      assert_no_difference "ShopOrder.count" do
+        post create_prize_orders_admin_finality_path, params: { prize_key: "vip", shop_item_id: item.id }
+      end
+    end
+  end
+
+  test "prize order errors return to the selected prize without creating orders" do
+    sign_in @admin
+    post create_prize_orders_admin_finality_path, params: { prize_key: "vip" }
+    assert_redirected_to admin_finality_path(prize: "vip")
+    assert_match(/Freeze the raffle entry pool/, flash[:alert])
+    travel_to Finality.window.end + 1.day do
+      post freeze_pool_admin_finality_path
+      post create_prize_orders_admin_finality_path, params: { prize_key: "vip" }
+      assert_redirected_to admin_finality_path(prize: "vip")
+      assert_match(/Choose an enabled shop item/, flash[:alert])
     end
   end
 

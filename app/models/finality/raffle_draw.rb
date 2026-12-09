@@ -120,6 +120,7 @@ class Finality::RaffleDraw < ApplicationRecord
     audited_lock(actor) do
       previous = selections.find(selection_id)
       raise Error, "That result was already rerolled. Refresh to see its replacement." if previous.voided_at?
+      ensure_order_allows_reroll!(previous)
 
       pool = available_entry_counts
       raise Error, "No eligible replacements remain. The current result has been kept." if pool.empty?
@@ -140,6 +141,7 @@ class Finality::RaffleDraw < ApplicationRecord
       removed = current.count do |selection|
         status = self.class.winner_status(reviews[selection.user_id], banned: selection.user.banned?)
         next false if status == :valid
+        ensure_order_allows_reroll!(selection)
 
         selection.paper_trail_event = "reroll_raffle_selection"
         selection.update!(voided_at: Time.current, voided_by: actor,
@@ -165,10 +167,53 @@ class Finality::RaffleDraw < ApplicationRecord
     end
   end
 
+  def create_prize_orders!(prize_key:, shop_item_id:, actor:)
+    raise Error, "Choose a valid prize." unless Finality.raffle_prize(prize_key)
+
+    audited_lock(actor) do
+      item = ShopItem.enabled.find_by(id: shop_item_id)
+      raise Error, "Choose an enabled shop item for this prize." unless item
+
+      winners = selections.active.where(prize_key: prize_key, shop_order_id: nil).order(:user_id).to_a
+      # Checkout locks the buyer before the item. Lock every buyer first so a
+      # batch never holds the item while waiting on another buyer's checkout.
+      users = User.where(id: winners.map(&:user_id)).order(:id).lock.index_by(&:id)
+      item.lock!
+      reviews = entry_review_counts(winners.map(&:user_id))
+      winners.count do |selection|
+        user = users.fetch(selection.user_id)
+        next false unless self.class.winner_status(reviews[selection.user_id], banned: user.banned?) == :valid
+
+        addresses = user.addresses
+        address = addresses.find { |candidate| candidate["primary"] } || addresses.first
+        raise Error, "#{user.display_name} has no saved shipping address. No orders were created." if address.blank?
+
+        order = user.shop_orders.new(shop_item: item, quantity: 1, frozen_address: address,
+                                    redeeming_finality_selection: selection,
+                                    internal_notes: "Finality raffle prize: #{selection.label} (selection ##{selection.id}).")
+        order.paper_trail_event = "create_finality_prize_order"
+        order.save!
+        order.paper_trail_event = "queue_finality_prize_order"
+        order.queue_for_fulfillment!
+        selection.paper_trail_event = "link_finality_prize_order"
+        selection.update!(shop_order: order)
+        true
+      rescue ActiveRecord::RecordInvalid => error
+        raise Error, "Could not create the prize order for #{user.display_name}: #{error.record.errors.full_messages.to_sentence}. No orders were created."
+      end
+    end
+  end
+
   private
 
+  def ensure_order_allows_reroll!(selection)
+    return unless selection.order_in_progress?
+
+    raise Error, "Winner ##{selection.id} already has shop order ##{selection.shop_order_id}. Reject or refund that order before rerolling."
+  end
+
   def audited_lock(actor)
-    raise Error, "Only admins can draw or reroll." unless actor&.admin?
+    raise Error, "Only admins can manage the raffle." unless actor&.admin?
 
     PaperTrail.request(whodunnit: actor.id) do
       with_lock do

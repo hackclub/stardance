@@ -52,6 +52,15 @@
                     disabled: !@draw&.frozen_at?,
                     form: { data: { turbo_confirm: "Keep valid winners for this prize and remove all invalid or unreviewed winners? Replacements must have every frozen entry approved. Unfilled spots stay empty if there are not enough valid candidates. Removed people are excluded from later draws." } } %>
       <p class="finality-draw__status">For this prize only: keeps valid winners, replaces invalid and unreviewed winners, and fills empty spots using fully approved entries. If valid candidates run out, spots stay empty. Every removal is saved in the history below.</p>
+      <%= form_with url: create_prize_orders_admin_finality_path, class: "finality-draw__order-form",
+                    data: { turbo_confirm: "Create #{@prize_order_count} free prize orders using the selected shop item? Orders will enter Awaiting periodical fulfillment and use normal shop notifications and fulfillment. Existing orders will not be duplicated." } do |form| %>
+        <%= form.hidden_field :prize_key, value: @prize[:key] %>
+        <%= form.label :shop_item_id, "Shop item for #{@prize[:name]}#{' VIP' if @prize[:key] == 'vip'}" %>
+        <%= form.collection_select :shop_item_id, @prize_shop_items, :id, :name, { prompt: "Choose prize item" }, { required: true } %>
+        <%= form.button "Create free prize orders (#{@prize_order_count})", class: "action-btn action-btn--small action-btn--primary",
+                        disabled: !@draw&.frozen_at? || @prize_order_count.zero? %>
+        <p class="finality-draw__status">Creates one free order per valid winner for this prize, using their primary saved address (or first address). Orders enter Awaiting periodical fulfillment for your normal shop workflow. Existing orders are skipped; missing addresses or order validation errors stop the entire batch.</p>
+      <% end %>
     </div>
     <div class="finality-draw__results">
       <div class="finality-draw__result-heading"><h3>Selected people</h3><span>review before contacting</span></div>
@@ -73,6 +82,9 @@
                 </div>
                 <% if selection.user.email.present? %><%= mail_to selection.user.email, class: "finality-draw__email" %><% end %>
                 <span class="finality-draw__slack-id">Slack ID: <%= selection.user.slack_id.presence || "Not linked" %></span>
+                <% if selection.shop_order %>
+                  <%= link_to "Shop order ##{selection.shop_order_id} · #{selection.shop_order.aasm_state.humanize}", admin_shop_order_path(selection.shop_order), class: "finality-draw__link" %>
+                <% end %>
                 <% if selection.user.banned? %><strong class="finality-draw__warning">Currently banned — review before contacting</strong><% end %>
               </div>
               <span><%= pluralize(selection.entry_count, "entry") %></span>
@@ -84,7 +96,8 @@
                   <%= form.label :reason, "Reason for replacing #{selection.user.display_name}", for: "reroll-reason-#{selection.id}" %>
                   <%= form.text_area :reason, id: "reroll-reason-#{selection.id}", required: true, maxlength: 1000, rows: 2 %>
                   <p>The previous person will be excluded from all later selections. Their account is not changed.</p>
-                  <%= render ActionButtonComponent.new(text: "Save replacement", size: :small, disabled: @available_count.zero?) %>
+                  <% if selection.order_in_progress? %><p>Reject or refund the linked shop order before rerolling this winner.</p><% end %>
+                  <%= render ActionButtonComponent.new(text: "Save replacement", size: :small, disabled: @available_count.zero? || selection.order_in_progress?) %>
                 <% end %>
               </details>
             <% else %>
@@ -106,6 +119,9 @@
           <li>
             <strong><%= selection.label %></strong> — <%= link_to selection.user.display_name, admin_user_path(selection.user) %>
             <span class="badge">Current reviews · <%= entry_review_label(@entry_reviews[selection.user_id]) %></span>
+            <% if selection.shop_order %>
+              <%= link_to "Shop order ##{selection.shop_order_id}", admin_shop_order_path(selection.shop_order) %>
+            <% end %>
             <span>selected by <%= selection.selected_by.display_name %> on <%= selection.created_at.in_time_zone(Finality::TIME_ZONE).strftime("%b %-d, %-l:%M:%S %p %Z") %>
               (<%= selection.entry_count %> of <%= selection.pool_entry_count %> available entries)</span>
             <% if selection.voided_at? %>

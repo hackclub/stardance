@@ -40,6 +40,7 @@ class Finality::RaffleSelection < ApplicationRecord
   belongs_to :user
   belongs_to :selected_by, class_name: "User"
   belongs_to :voided_by, class_name: "User", optional: true
+  belongs_to :shop_order, optional: true
 
   attr_readonly :draw_id, :user_id, :prize_key, :slot, :entry_count, :pool_entry_count, :selected_by_id
   validates :prize_key, inclusion: { in: Finality::RAFFLE_PRIZES.pluck(:key) }
@@ -53,4 +54,8 @@ class Finality::RaffleSelection < ApplicationRecord
 
   def prize = Finality.raffle_prize(prize_key)
   def label = "#{prize[:name]}#{' VIP' if prize_key == 'vip'} ##{slot}"
+
+  def order_in_progress?
+    shop_order.present? && !shop_order.rejected? && !shop_order.refunded?
+  end
 end

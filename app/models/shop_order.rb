@@ -109,22 +109,25 @@ class ShopOrder < ApplicationRecord
   validate :check_mission_unlock_requirement, on: :create
   validate :check_mission_prize_requires_redemption, on: :create
 
-  # A free redemption is gated by one of three approvals: a Mission::Submission
-  # (after-ship prize), a Certification::FundingRequest (after-design kit) or a
-  # StickyStreak (a completed challenge day). Any one makes the order free.
+  # A free redemption is gated by an approval: a Mission::Submission
+  # (after-ship prize), a Certification::FundingRequest (after-design kit), a
+  # StickyStreak (a completed challenge day), or a Finality::RaffleSelection
+  # (an admin-awarded raffle prize). Any one makes the order free.
   #
   # A redemption also waives the "you have not earned the right to buy this"
   # checks (achievement, ship count, mission unlock), because the prize itself
   # is how the item was earned and the surface offering it has already said
-  # yes. Nothing else is waived: the item must still be enabled, and stock,
-  # one-per-person, region, identity verification and the shop tutorial all
-  # still apply.
-  attr_accessor :redeeming_mission_submission, :redeeming_funding_request, :redeeming_sticky_streak
+  # yes. Item availability, stock, one-per-person and regional limits still
+  # apply. Normal checkout retains its identity verification and tutorial
+  # gates; admin-awarded Finality prizes go straight to fulfillment and skip
+  # the checkout tutorial requirement.
+  attr_accessor :redeeming_mission_submission, :redeeming_funding_request, :redeeming_sticky_streak, :redeeming_finality_selection
 
   def redeeming_prize?
     redeeming_mission_submission.present? ||
       redeeming_funding_request.present? ||
-      redeeming_sticky_streak.present?
+      redeeming_sticky_streak.present? ||
+      redeeming_finality_selection.present?
   end
 
   # A ban rejects every order the user has open at once, so there is no single
@@ -695,6 +698,7 @@ class ShopOrder < ApplicationRecord
   end
 
   def check_free_stickers_requirement
+    return if redeeming_finality_selection.present? # An admin awards this prize outside checkout.
     return if Rails.env.development?
     return if user&.has_gotten_free_stickers?
     return if shop_item.is_a?(ShopItem::FreeStickers)

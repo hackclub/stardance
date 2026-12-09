@@ -711,6 +711,7 @@ Rails.application.routes.draw do
       post :roll
       post :reroll
       post :reroll_unverified
+      post :create_prize_orders
     end
     # Sections load lazily so one slow data source can't hold up the page.
     get    "mega_dashboard",                   to: "mega_dashboard#show",        as: :mega_dashboard

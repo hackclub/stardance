@@ -69,6 +69,22 @@ class Finality::RaffleConcurrencyTest < ActiveSupport::TestCase
     assert_equal 2, PaperTrail::Version.where(item_type: "Finality::RaffleSelection", event: "reroll_raffle_selection").count
   end
 
+  test "simultaneous prize order requests create one order per winner" do
+    item = shop_items(:one)
+    item.update!(name: "Concurrent prize", description: "Prize", type: "ShopItem::SpecialFulfillmentItem", ticket_cost: 500, enabled: true)
+    @people.each { |person| person.identities.create!(provider: "hack_club", uid: "prize-#{person.id}", access_token: "test-#{person.id}") }
+    draw = Finality::RaffleDraw.freeze_pool!(actor: @admin)
+    draw.roll!(prize_key: "vip", actor: @admin)
+
+    HCAService.stub(:identity!, { "addresses" => [ { "country" => "US", "primary" => true } ] }) do
+      results = race { Finality::RaffleDraw.current.create_prize_orders!(prize_key: "vip", shop_item_id: item.id, actor: @admin) }
+      assert_equal [ 0, 2 ], results.sort
+    end
+    assert_equal 2, ShopOrder.where(user: @people).count
+    assert_equal 2, draw.selections.where.not(shop_order_id: nil).count
+    assert_equal 2, draw.selections.distinct.count(:shop_order_id)
+  end
+
   private
 
   def race(&work)
