@@ -13,6 +13,7 @@
 #  updated_at       :datetime         not null
 #  draw_id          :bigint           not null
 #  selected_by_id   :bigint           not null
+#  shop_order_id    :bigint
 #  user_id          :bigint           not null
 #  voided_by_id     :bigint
 #
@@ -22,6 +23,7 @@
 #  finality_raffle_one_prize_per_person                (draw_id,user_id) UNIQUE WHERE (voided_at IS NULL)
 #  index_finality_raffle_selections_on_draw_id         (draw_id)
 #  index_finality_raffle_selections_on_selected_by_id  (selected_by_id)
+#  index_finality_raffle_selections_on_shop_order_id   (shop_order_id) UNIQUE
 #  index_finality_raffle_selections_on_user_id         (user_id)
 #  index_finality_raffle_selections_on_voided_by_id    (voided_by_id)
 #
@@ -29,6 +31,7 @@
 #
 #  fk_rails_...  (draw_id => finality_raffle_draws.id)
 #  fk_rails_...  (selected_by_id => users.id)
+#  fk_rails_...  (shop_order_id => shop_orders.id)
 #  fk_rails_...  (user_id => users.id)
 #  fk_rails_...  (voided_by_id => users.id)
 #
