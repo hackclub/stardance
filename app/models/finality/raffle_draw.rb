@@ -180,10 +180,18 @@ class Finality::RaffleDraw < ApplicationRecord
       users = User.where(id: winners.map(&:user_id)).order(:id).lock.index_by(&:id)
       item.lock!
       reviews = entry_review_counts(winners.map(&:user_id))
+      winners.select! do |selection|
+        self.class.winner_status(reviews[selection.user_id], banned: users.fetch(selection.user_id).banned?) == :valid
+      end
+
+      remaining = item.remaining_stock
+      if winners.any? && remaining && remaining < winners.size
+        raise Error, "#{item.name} (shop item ##{item.id}) has #{[ remaining, 0 ].max} available; #{winners.size} needed for these winners. " \
+                     "Total stock is #{item.stock}, with #{item.stock - remaining} already allocated to active or fulfilled orders. No orders were created."
+      end
+
       winners.count do |selection|
         user = users.fetch(selection.user_id)
-        next false unless self.class.winner_status(reviews[selection.user_id], banned: user.banned?) == :valid
-
         addresses = user.addresses
         address = addresses.find { |candidate| candidate["primary"] } || addresses.first
         raise Error, "#{user.display_name} has no saved shipping address. No orders were created." if address.blank?
@@ -199,7 +207,7 @@ class Finality::RaffleDraw < ApplicationRecord
         selection.update!(shop_order: order)
         true
       rescue ActiveRecord::RecordInvalid => error
-        raise Error, "Could not create the prize order for #{user.display_name}: #{error.record.errors.full_messages.to_sentence}. No orders were created."
+        raise Error, "Could not create the prize order for #{user.display_name}: #{error.record.errors.full_messages.to_sentence.delete_suffix('.')}. No orders were created."
       end
     end
   end

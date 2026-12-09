@@ -98,7 +98,13 @@
           <% if @shop_item.limited %>
             <div class="shop-item-show__row">
               <span class="shop-item-show__row-label">Stock</span>
-              <span class="shop-item-show__row-value"><%= @shop_item.stock %> remaining</span>
+              <span class="shop-item-show__row-value">
+                <% if @shop_item.stock.present? %>
+                  <%= @shop_item.remaining_stock %> remaining (<%= @shop_item.stock %> total)
+                <% else %>
+                  Unlimited
+                <% end %>
+              </span>
             </div>
           <% end %>
           <div class="shop-item-show__row">

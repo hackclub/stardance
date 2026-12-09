@@ -82,11 +82,20 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
     assert @draw.selections.all? { |selection| selection.shop_order_id.nil? }
   end
 
+  test "a batch can use exactly all remaining stock without double counting its orders" do
+    @item.update!(limited: true, stock: 2)
+
+    with_addresses { assert_equal 2, create_orders }
+
+    assert_equal 0, @item.reload.remaining_stock
+    assert_equal 2, @draw.selections.where(prize_key: "vip").where.not(shop_order_id: nil).count
+  end
+
   test "stock and regional restrictions remain enforced with atomic batches" do
     @item.update!(limited: true, stock: 1)
     assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count" ] do
       with_addresses do
-        assert_match(/out of stock/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
+        assert_match(/1 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
       end
     end
     @item.update!(limited: false, blocked_countries: [ "US" ])
@@ -95,6 +104,25 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
         assert_match(/cannot be shipped/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
       end
     end
+  end
+
+  test "stock preflight explains fulfilled allocations before creating any prize orders" do
+    with_addresses { assert_equal 2, create_orders(prize_key: "artemis") }
+    @draw.selections.where(prize_key: "artemis").each { |selection| selection.shop_order.mark_fulfilled! }
+    @item.update!(limited: true, stock: 2)
+
+    assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "Notification.count" ] do
+      HCAService.stub(:identity!, ->(*) { flunk "Stock preflight should run before fetching addresses" }) do
+        error = assert_raises(Finality::RaffleDraw::Error) { create_orders }
+        assert_match(/0 available; 2 needed/, error.message)
+        assert_match(/Total stock is 2, with 2 already allocated/, error.message)
+        assert_includes error.message, "shop item ##{@item.id}"
+      end
+    end
+
+    @item.update!(stock: 4)
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 0, @item.reload.remaining_stock
   end
 
   test "orders require an admin frozen pool valid prize and enabled item" do
