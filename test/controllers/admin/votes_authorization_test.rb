@@ -5,6 +5,7 @@ class Admin::VotesAuthorizationTest < ActionDispatch::IntegrationTest
     @admin = create_user("admin", :admin)
     @helper = create_user("helper", :helper)
     @fraud_reviewer = create_user("fraud", :fraud_dept)
+    @vote_manager = create_user("manager", :vote_manager)
     @target_user = create_user("target")
     @project = Project.create!(title: "Vote authorization project")
   end
@@ -14,6 +15,13 @@ class Admin::VotesAuthorizationTest < ActionDispatch::IntegrationTest
 
     get votes_admin_project_path(@project)
     assert_response :success
+
+    get admin_user_votes_path(@target_user)
+    assert_response :success
+  end
+
+  test "vote managers can view user votes" do
+    sign_in @vote_manager
 
     get admin_user_votes_path(@target_user)
     assert_response :success
