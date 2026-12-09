@@ -55,6 +55,10 @@
     </div>
     <div class="finality-draw__results">
       <div class="finality-draw__result-heading"><h3>Selected people</h3><span>review before contacting</span></div>
+      <%= button_tag "Copy valid winners' Slack IDs (#{@valid_winner_slack_ids.size})", type: "button",
+                     class: "action-btn action-btn--small action-btn--secondary", disabled: @valid_winner_slack_ids.empty?,
+                     data: { controller: "tooltip copy", tooltip_message_value: "Click to copy", copy_text_value: @valid_winner_slack_ids.join("\n"), action: "click->copy#copy" } %>
+      <p class="finality-draw__status">Copies one Slack ID per line for this prize's valid winners. Winners without a linked Slack ID are skipped.</p>
       <ol class="finality-draw__winners">
         <% (1..@prize[:quantity]).each do |slot| %>
           <% selection = @prize_selections[slot] %>

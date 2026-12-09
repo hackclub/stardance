@@ -20,6 +20,11 @@ module Admin
       @entry_reviews = @draw.entry_review_counts(@selections.map(&:user_id)) if @selections.any?
       @active_selections = @selections.reject(&:voided_at?)
       @prize_selections = @active_selections.select { |selection| selection.prize_key == @prize[:key] }.index_by(&:slot)
+      @valid_winner_slack_ids = @prize_selections.values.sort_by(&:slot).filter_map do |selection|
+        next unless Finality::RaffleDraw.winner_status(@entry_reviews[selection.user_id], banned: selection.user.banned?) == :valid
+
+        selection.user.slack_id.presence
+      end
       @available_count = @draw&.frozen_at? ? @draw.available_entry_counts.size : @participant_count
     end
 
