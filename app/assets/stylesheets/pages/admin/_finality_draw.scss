@@ -24,6 +24,26 @@
   &__header p,
   &__status,
   &__prepare,
+  &__order-form {
+    display: grid;
+    gap: var(--space-xs);
+    padding-top: var(--space-m);
+    border-top: 2px solid var(--color-set-2-bg);
+
+    label {
+      font-size: var(--font-size-s);
+    }
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: var(--space-xs);
+      border: 2px solid var(--color-set-2-fg-secondary);
+      border-radius: var(--profile-radius);
+      background: var(--color-set-1-bg);
+      color: var(--color-brand-off-white);
+      font: inherit;
+    }
+  }
   &__history {
     color: var(--color-space-text-muted);
     font-size: var(--font-size-s);
@@ -220,6 +240,7 @@
   button:focus-visible,
   a:focus-visible,
   summary:focus-visible,
+  select:focus-visible,
   textarea:focus-visible {
     outline: 2px solid var(--color-brand-lilac);
     outline-offset: 3px;

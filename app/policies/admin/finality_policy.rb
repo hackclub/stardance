@@ -9,4 +9,5 @@ class Admin::FinalityPolicy < ApplicationPolicy
   def roll? = show?
   def reroll? = show?
   def reroll_unverified? = show?
+  def create_prize_orders? = show?
 end
