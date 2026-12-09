@@ -195,6 +195,105 @@ class Finality::RaffleDrawTest < ActiveSupport::TestCase
     assert_equal 0, draw.selections.count
   end
 
+  test "bulk reroll preserves valid winners and other prizes with audited replacements" do
+    draw = freeze_pool
+    SecureRandom.stub(:random_number, 0) do
+      draw.roll!(prize_key: "vip", actor: @admin)
+      draw.roll!(prize_key: "artemis", actor: @admin)
+    end
+    kept = draw.selections.active.find_by!(user: @people.first)
+    removed = draw.selections.active.find_by!(user: @people.second)
+    other_prize = draw.selections.active.where(prize_key: "artemis").pluck(:id)
+    @ships[1].update!(certification_status: "pending")
+    @ships[2].update!(certification_status: "rejected")
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs do
+      assert_no_difference [ "Notification.count", "LedgerEntry.count", "ShopOrder.count" ] do
+        assert_equal({ removed: 1, selected: 1, unfilled: 0 }, draw.reroll_unverified!(prize_key: "vip", actor: @admin))
+      end
+    end
+
+    assert_nil kept.reload.voided_at
+    assert_equal other_prize, draw.selections.active.where(prize_key: "artemis").pluck(:id)
+    assert_equal @admin.id, removed.reload.voided_by_id
+    assert_includes removed.void_reason, "not reviewed yet"
+    version = removed.versions.find_by!(event: "reroll_raffle_selection")
+    assert_equal @admin.id.to_s, version.whodunnit
+    replacement = draw.selections.active.find_by!(prize_key: "vip", slot: removed.slot)
+    assert_equal @people.last.id, replacement.user_id
+    assert_equal @admin.id.to_s, replacement.versions.last.whodunnit
+    assert_equal "draw_raffle_selection", replacement.versions.last.event
+    assert_no_difference [ "Finality::RaffleSelection.count", "PaperTrail::Version.count" ] do
+      assert_equal({ removed: 0, selected: 0, unfilled: 0 }, draw.reroll_unverified!(prize_key: "vip", actor: @admin))
+    end
+  end
+
+  test "bulk reroll only admits fully approved frozen candidates with their entry weights" do
+    create_ship(@people.last)
+    @people[2..6].each { |person| create_ship(person) }
+    draw = freeze_pool
+    SecureRandom.stub(:random_number, 0) { draw.roll!(prize_key: "vip", actor: @admin) }
+    @ships.first.update!(certification_status: "rejected")
+    @ships[1].update!(certification_status: nil)
+    @ships[2].update!(certification_status: "pending")
+    @ships[3].update!(certification_status: "returned")
+    @ships[4].update!(certification_status: "misfiled")
+    @ships[5].post.destroy!
+    @people[6].update!(banned: true)
+    late_person = create_user(slack_id: "U_BULK_LATE", display_name: "bulk_late", hca_linked: false)
+    create_ship(late_person)
+    create_ship(@people.last, status: "pending")
+
+    totals = []
+    SecureRandom.stub(:random_number, ->(total) { totals << total; 0 }) do
+      assert_equal({ removed: 2, selected: 1, unfilled: 1 }, draw.reroll_unverified!(prize_key: "vip", actor: @admin))
+    end
+    assert_equal [ 2 ], totals
+    replacement = draw.selections.active.sole
+    assert_equal @people.last.id, replacement.user_id
+    assert_equal 2, replacement.entry_count
+    assert_equal 2, replacement.pool_entry_count
+    assert_includes draw.selections.find_by!(user: @people.first).void_reason, "invalid winner"
+  end
+
+  test "bulk reroll removes nonvalid winners even without replacements and can fill vacancies later" do
+    draw = freeze_pool
+    SecureRandom.stub(:random_number, 0) { draw.roll!(prize_key: "vip", actor: @admin) }
+    @ships.each { |ship| ship.update!(certification_status: "pending") }
+
+    assert_equal({ removed: 2, selected: 0, unfilled: 2 }, draw.reroll_unverified!(prize_key: "vip", actor: @admin))
+    assert_empty draw.selections.active
+    @ships.each { |ship| ship.update!(certification_status: "approved") if [ @people.first.id, @people.second.id, @people.third.id ].include?(ship.post.user_id) }
+
+    assert_equal({ removed: 0, selected: 1, unfilled: 1 }, draw.reroll_unverified!(prize_key: "vip", actor: @admin))
+    assert_equal @people.third.id, draw.selections.active.sole.user_id
+  end
+
+  test "bulk reroll failure rolls back all removals replacements and audit records" do
+    draw = freeze_pool
+    SecureRandom.stub(:random_number, 0) { draw.roll!(prize_key: "vip", actor: @admin) }
+    @ships[0..1].each { |ship| ship.update!(certification_status: "rejected") }
+    original_ids = draw.selections.active.pluck(:id)
+    calls = 0
+
+    assert_no_difference [ "Finality::RaffleSelection.count", "PaperTrail::Version.count" ] do
+      SecureRandom.stub(:random_number, ->(_) { calls += 1; raise "random source unavailable" if calls == 2; 0 }) do
+        assert_raises(RuntimeError) { draw.reroll_unverified!(prize_key: "vip", actor: @admin) }
+      end
+    end
+    assert_equal original_ids, draw.selections.active.pluck(:id)
+  end
+
+  test "bulk reroll requires an admin a frozen pool and a valid prize" do
+    draw = Finality::RaffleDraw.create!(key: Finality::RaffleDraw::KEY)
+    assert_raises(Finality::RaffleDraw::Error) { draw.reroll_unverified!(prize_key: "vip", actor: @admin) }
+    draw = freeze_pool
+    assert_raises(Finality::RaffleDraw::Error) { draw.reroll_unverified!(prize_key: "made-up", actor: @admin) }
+    assert_raises(Finality::RaffleDraw::Error) { draw.reroll_unverified!(prize_key: "vip", actor: @people.first) }
+    assert_empty draw.selections
+  end
+
   private
 
   def freeze_pool

@@ -1,12 +1,7 @@
 module Admin::FinalityHelper
   def winner_status_badge(selection, counts)
-    status, label = if selection.user.banned? || counts.blank? || counts.keys.intersect?(Finality::INELIGIBLE_STATUSES + [ "removed" ])
-      [ "invalid", "Invalid winner" ]
-    elsif counts.keys == [ "approved" ]
-      [ "valid", "Valid winner" ]
-    else
-      [ "pending", "Not reviewed yet" ]
-    end
+    status = Finality::RaffleDraw.winner_status(counts, banned: selection.user.banned?)
+    label = { valid: "Valid winner", invalid: "Invalid winner", pending: "Not reviewed yet" }.fetch(status)
 
     tag.span(label, class: "finality-draw__winner-status finality-draw__winner-status--#{status}")
   end

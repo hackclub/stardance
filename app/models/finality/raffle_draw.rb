@@ -36,6 +36,13 @@ class Finality::RaffleDraw < ApplicationRecord
 
   def self.current = find_by(key: KEY)
 
+  def self.winner_status(counts, banned:)
+    return :invalid if banned || counts.blank? || counts.keys.intersect?(Finality::INELIGIBLE_STATUSES + [ "removed" ])
+    return :valid if counts.keys == [ "approved" ]
+
+    :pending
+  end
+
   # No drawing, notifications, or awards: this only fixes the entry pool.
   def self.freeze_pool!(actor:)
     raise Error, "Only admins can prepare the raffle." unless actor&.admin?
@@ -120,6 +127,41 @@ class Finality::RaffleDraw < ApplicationRecord
       previous.paper_trail_event = "reroll_raffle_selection"
       previous.update!(voided_at: Time.current, voided_by: actor, void_reason: reason)
       select_winner!(pool, prize_key: previous.prize_key, slot: previous.slot, actor: actor)
+    end
+  end
+
+  def reroll_unverified!(prize_key:, actor:)
+    prize = Finality.raffle_prize(prize_key)
+    raise Error, "Choose a valid prize." unless prize
+
+    audited_lock(actor) do
+      current = selections.active.where(prize_key: prize_key).includes(:user).order(:slot).to_a
+      reviews = entry_review_counts(current.map(&:user_id))
+      removed = current.count do |selection|
+        status = self.class.winner_status(reviews[selection.user_id], banned: selection.user.banned?)
+        next false if status == :valid
+
+        selection.paper_trail_event = "reroll_raffle_selection"
+        selection.update!(voided_at: Time.current, voided_by: actor,
+                          void_reason: "Valid-winners-only reroll: #{status == :invalid ? 'invalid winner' : 'not reviewed yet'}.")
+        true
+      end
+
+      pool = available_entry_counts
+      candidate_reviews = entry_review_counts(pool.keys)
+      pool.select! do |user_id, weight|
+        counts = candidate_reviews[user_id]
+        self.class.winner_status(counts, banned: false) == :valid && counts.values.sum == weight
+      end
+
+      filled_slots = selections.active.where(prize_key: prize_key).pluck(:slot)
+      remaining_slots = (1..prize[:quantity]).to_a - filled_slots
+      replacements = remaining_slots.take(pool.size).each do |slot|
+        selected = select_winner!(pool, prize_key: prize_key, slot: slot, actor: actor)
+        pool.delete(selected.user_id)
+      end
+
+      { removed: removed, selected: replacements.size, unfilled: remaining_slots.size - replacements.size }
     end
   end
 

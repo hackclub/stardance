@@ -65,6 +65,17 @@ module Admin
       redirect_to admin_finality_path(prize: params[:prize_key]), alert: error.message, status: :see_other
     end
 
+    def reroll_unverified
+      authorize :finality
+
+      result = prepared_draw.reroll_unverified!(prize_key: params[:prize_key], actor: current_user)
+      notice = "#{result[:removed]} invalid or unreviewed winners removed. #{result[:selected]} valid winners selected. " \
+               "#{result[:unfilled]} spots remain empty. Nobody has been notified."
+      redirect_to admin_finality_path(prize: params[:prize_key]), notice: notice, status: :see_other
+    rescue Finality::RaffleDraw::Error => error
+      redirect_to admin_finality_path(prize: params[:prize_key]), alert: error.message, status: :see_other
+    end
+
     private
 
     def prepared_draw
