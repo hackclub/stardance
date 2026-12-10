@@ -530,6 +530,17 @@ class ShopItem < ApplicationRecord
     limited? && remaining_stock && remaining_stock <= 0
   end
 
+  # Finality uses stock as the inventory left for the finale. Historical shop
+  # fulfillments do not consume it, but outstanding orders and every fulfilled
+  # raffle prize still do, including prizes from other draws or prize groups.
+  def remaining_finality_stock
+    return nil unless limited? && stock.present?
+
+    outstanding = shop_orders.where(aasm_state: %w[pending awaiting_verification awaiting_verification_call awaiting_periodical_fulfillment on_hold])
+    fulfilled_prizes = shop_orders.where(aasm_state: "fulfilled", id: Finality::RaffleSelection.select(:shop_order_id))
+    stock - outstanding.or(fulfilled_prizes).sum(:quantity)
+  end
+
   def current_event_purchases
     if instance_variable_defined?(:@preloaded_purchase_count)
       @preloaded_purchase_count

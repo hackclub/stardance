@@ -91,6 +91,54 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
     assert_equal 2, @draw.selections.where(prize_key: "vip").where.not(shop_order_id: nil).count
   end
 
+  test "historical shop fulfillments do not consume Finality stock or change normal checkout accounting" do
+    create_ordinary_order(quantity: 2, state: "fulfilled")
+    @item.update!(limited: true, stock: 2)
+    assert_equal 0, @item.remaining_stock
+    assert_equal 2, @item.remaining_finality_stock
+
+    ordinary_order = @admin.shop_orders.new(shop_item: @item, quantity: 1, frozen_item_price: 0, frozen_address: @address)
+    assert_not ordinary_order.valid?
+    assert_includes ordinary_order.errors.full_messages, "#{@item.name} is out of stock."
+
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 2, @item.reload.stock
+    assert_equal 0, @item.remaining_finality_stock
+    assert_equal(-2, @item.remaining_stock)
+    with_addresses { assert_equal 0, create_orders }
+
+    assert_no_difference "ShopOrder.count" do
+      with_addresses do
+        assert_match(/0 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders(prize_key: "artemis") }.message)
+      end
+    end
+  end
+
+  test "outstanding ordinary orders reserve Finality stock until refunded" do
+    order = create_ordinary_order(quantity: 2, state: "on_hold")
+    @item.update!(limited: true, stock: 3)
+
+    assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "Notification.count" ] do
+      HCAService.stub(:identity!, ->(*) { flunk "Stock preflight should run before fetching addresses" }) do
+        assert_match(/1 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
+      end
+    end
+
+    order.take_off_hold!
+    order.refund!
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 1, @item.reload.remaining_finality_stock
+  end
+
+  test "refunded raffle prizes release stock for another prize group" do
+    @item.update!(limited: true, stock: 2)
+    with_addresses { assert_equal 2, create_orders }
+    @draw.selections.where(prize_key: "vip").each { |selection| selection.shop_order.refund! }
+
+    with_addresses { assert_equal 2, create_orders(prize_key: "artemis") }
+    assert_equal 0, @item.reload.remaining_finality_stock
+  end
+
   test "stock and regional restrictions remain enforced with atomic batches" do
     @item.update!(limited: true, stock: 1)
     assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count" ] do
@@ -106,7 +154,7 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
     end
   end
 
-  test "stock preflight explains fulfilled allocations before creating any prize orders" do
+  test "fulfilled raffle prizes still consume stock across prize groups" do
     with_addresses { assert_equal 2, create_orders(prize_key: "artemis") }
     @draw.selections.where(prize_key: "artemis").each { |selection| selection.shop_order.mark_fulfilled! }
     @item.update!(limited: true, stock: 2)
@@ -115,7 +163,7 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
       HCAService.stub(:identity!, ->(*) { flunk "Stock preflight should run before fetching addresses" }) do
         error = assert_raises(Finality::RaffleDraw::Error) { create_orders }
         assert_match(/0 available; 2 needed/, error.message)
-        assert_match(/Total stock is 2, with 2 already allocated/, error.message)
+        assert_match(/Finality stock is 2, with 2 allocated/, error.message)
         assert_includes error.message, "shop item ##{@item.id}"
       end
     end
@@ -156,6 +204,12 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
   end
 
   private
+
+  def create_ordinary_order(quantity:, state:)
+    @admin.update!(has_gotten_free_stickers: true)
+    @admin.shop_orders.create!(shop_item: @item, quantity: quantity, aasm_state: state,
+                              frozen_item_price: 0, frozen_address: @address)
+  end
 
   def create_orders(**overrides)
     @draw.create_prize_orders!(**{ prize_key: "vip", shop_item_id: @item.id, actor: @admin }.merge(overrides))

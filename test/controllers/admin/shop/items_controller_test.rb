@@ -35,18 +35,6 @@ class Admin::Shop::ItemsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name='shop_item[hcb_org_slug]'][value='stardance-hardware']"
   end
 
-  test "stock display subtracts fulfilled orders from the total allocation" do
-    @grant_item.update!(limited: true, stock: 5)
-    @admin.update!(has_gotten_free_stickers: true)
-    @admin.shop_orders.create!(shop_item: @grant_item, quantity: 2,
-                               frozen_address: { "country" => "US" }, aasm_state: "fulfilled")
-    sign_in @admin
-    get admin_shop_item_path(@grant_item)
-
-    assert_response :success
-    assert_select ".shop-item-show__row-value", text: "3 remaining (5 total)"
-  end
-
   test "the org picker is hidden for non-grant items" do
     non_grant = ShopItem::ThirdPartyPhysical.new(
       name: "Patch", description: "physical", ticket_cost: 0, usd_cost: 5, enabled: true

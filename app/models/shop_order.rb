@@ -733,7 +733,7 @@ class ShopOrder < ApplicationRecord
   def check_stock
     return unless shop_item&.limited? && shop_item&.stock.present?
 
-    remaining = shop_item.remaining_stock
+    remaining = redeeming_finality_selection.present? ? shop_item.remaining_finality_stock : shop_item.remaining_stock
     return unless remaining.present?
 
     if remaining <= 0

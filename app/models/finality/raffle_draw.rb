@@ -184,10 +184,10 @@ class Finality::RaffleDraw < ApplicationRecord
         self.class.winner_status(reviews[selection.user_id], banned: users.fetch(selection.user_id).banned?) == :valid
       end
 
-      remaining = item.remaining_stock
+      remaining = item.remaining_finality_stock
       if winners.any? && remaining && remaining < winners.size
         raise Error, "#{item.name} (shop item ##{item.id}) has #{[ remaining, 0 ].max} available; #{winners.size} needed for these winners. " \
-                     "Total stock is #{item.stock}, with #{item.stock - remaining} already allocated to active or fulfilled orders. No orders were created."
+                     "Finality stock is #{item.stock}, with #{item.stock - remaining} allocated to outstanding orders or fulfilled raffle prizes. No orders were created."
       end
 
       winners.count do |selection|
