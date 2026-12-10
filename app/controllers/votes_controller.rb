@@ -8,15 +8,17 @@ class VotesController < ApplicationController
     @vote_policy = policy(Vote)
 
     if current_user && @vote_policy.open?
-      if !current_user.shipped_projects.exists?
-        @vote_blocked_reason = "You rate others' projects, they rate yours, and everyone earns stardust. Median payout is about 10 stardust/hr. Ship a project to unlock #{Post::ShipEvent::VOTE_COST_PER_SHIP} ratings."
-        @vote_blocked_title = "Ship first to rate"
-        return
-      end
+      if !current_user&.unlimited_voting?
+        if !current_user.shipped_projects.exists?
+          @vote_blocked_reason = "You rate others' projects, they rate yours, and everyone earns stardust. Median payout is about 10 stardust/hr. Ship a project to unlock #{Post::ShipEvent::VOTE_COST_PER_SHIP} ratings."
+          @vote_blocked_title = "Ship first to rate"
+          return
+        end
 
-      if current_user.vote_bank_full?
-        @vote_blocked_reason = "You've banked #{Vote::MAX_BANKED_VOTES} votes toward future ships. Ship again to use your credit and unlock more ratings."
-        return
+        if current_user.vote_bank_full?
+          @vote_blocked_reason = "You've banked #{Vote::MAX_BANKED_VOTES} votes toward future ships. Ship again to use your credit and unlock more ratings."
+          return
+        end
       end
 
       load_assignment
