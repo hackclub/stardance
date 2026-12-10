@@ -26,8 +26,8 @@ class VotePolicy < ApplicationPolicy
     raise Pundit::NotAuthorizedError, "You are not authorized to perform this action." unless user&.verification_verified?
 
     raise Pundit::NotAuthorizedError, "Your voting has been locked temporarily. Please contact @Fraud Squad for more information." if Flipper.enabled?(:voting_locked, user)
-    raise Pundit::NotAuthorizedError, "You must have shipped at least one project to vote." unless user.shipped_projects.exists?
-    raise Pundit::NotAuthorizedError, "You've banked the maximum number of votes for future ships." if user.vote_bank_full?
+    raise Pundit::NotAuthorizedError, "You must have shipped at least one project to vote." unless user.shipped_projects.exists? || user.unlimited_voting?
+    raise Pundit::NotAuthorizedError, "You've banked the maximum number of votes for future ships." if user.vote_bank_full? && !user.unlimited_voting?
     raise Pundit::NotAuthorizedError, "Voting is currently disabled." unless Flipper.enabled?(:voting, user)
 
     true
