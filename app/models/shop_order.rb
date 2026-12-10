@@ -117,10 +117,10 @@ class ShopOrder < ApplicationRecord
   # A redemption also waives the "you have not earned the right to buy this"
   # checks (achievement, ship count, mission unlock), because the prize itself
   # is how the item was earned and the surface offering it has already said
-  # yes. Item availability, stock, one-per-person and regional limits still
-  # apply. Normal checkout retains its identity verification and tutorial
-  # gates; admin-awarded Finality prizes go straight to fulfillment and skip
-  # the checkout tutorial requirement.
+  # yes. Item availability, stock and regional limits still apply. Only Finality
+  # visitor tickets waive the prior-purchase limit. Normal checkout retains its
+  # identity verification and tutorial gates; admin-awarded Finality prizes go
+  # straight to fulfillment and skip the checkout tutorial requirement.
   attr_accessor :redeeming_mission_submission, :redeeming_funding_request, :redeeming_sticky_streak, :redeeming_finality_selection
 
   def redeeming_prize?
@@ -617,6 +617,9 @@ class ShopOrder < ApplicationRecord
       errors.add(:quantity, "can only be 1 for #{shop_item.name} (once per person item).")
       return
     end
+
+    # Winning a visitor ticket is allowed even if the winner already bought one.
+    return if redeeming_finality_selection&.prize_key == "kennedy"
 
     existing_order = user.shop_orders.joins(:shop_item).where(shop_item: shop_item).worth_counting
     existing_order = existing_order.where.not(id: id) if persisted?
