@@ -779,12 +779,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
   end
 
   create_table "mission_shop_unlock_grants", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.bigint "granted_by_id", null: false
     t.bigint "mission_id", null: false
-    t.string "reason"
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.bigint "granted_by_id", null: false
+    t.string "reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["granted_by_id"], name: "index_mission_shop_unlock_grants_on_granted_by_id"
     t.index ["mission_id", "user_id"], name: "index_mission_shop_unlock_grants_on_mission_id_and_user_id", unique: true
     t.index ["mission_id"], name: "index_mission_shop_unlock_grants_on_mission_id"
@@ -925,7 +925,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.integer "duration_seconds"
-    t.text "hackatime_project_names_snapshot", array: true
     t.text "hackatime_projects_key_snapshot"
     t.datetime "hackatime_pulled_at"
     t.integer "likes_count", default: 0, null: false
@@ -933,6 +932,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.datetime "synced_at"
     t.boolean "tutorial", default: false, null: false
     t.datetime "updated_at", null: false
+    t.text "hackatime_project_names_snapshot", array: true
     t.index ["deleted_at"], name: "index_post_devlogs_on_deleted_at"
   end
 
@@ -1041,10 +1041,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
   end
 
   create_table "project_fabricate_transfers", force: :cascade do |t|
-    t.datetime "created_at", null: false
     t.bigint "project_id", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["project_id"], name: "index_project_fabricate_transfers_on_project_id", unique: true
     t.index ["user_id"], name: "index_project_fabricate_transfers_on_user_id"
   end
@@ -1169,7 +1169,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.string "project_type"
     t.text "readme_url"
     t.text "repo_url"
-    t.text "ship_block_reason"
     t.string "ship_status", default: "draft"
     t.datetime "shipped_at"
     t.datetime "synced_at"
@@ -1177,6 +1176,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.boolean "tutorial", default: false, null: false
     t.text "update_description"
     t.datetime "updated_at", null: false
+    t.text "ship_block_reason"
     t.index ["deleted_at"], name: "index_projects_on_deleted_at"
     t.index ["demo_url"], name: "index_projects_on_demo_url_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["marked_fire_by_id"], name: "index_projects_on_marked_fire_by_id"
@@ -1456,12 +1456,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.string "requires_achievement", default: [], array: true
     t.boolean "requires_ship", default: false
     t.boolean "requires_verification_call", default: false, null: false
-    t.datetime "sale_ends_at"
-    t.integer "sale_min_percentage", default: 0, null: false
-    t.string "sale_name"
     t.integer "sale_percentage"
-    t.datetime "sale_starts_at"
-    t.integer "sale_step_percentage", default: 0, null: false
     t.boolean "show_image_in_shop", default: false
     t.boolean "show_in_carousel"
     t.integer "site_action"
@@ -1482,6 +1477,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.decimal "usd_offset_us", precision: 10, scale: 2
     t.decimal "usd_offset_xx", precision: 10, scale: 2
     t.bigint "user_id"
+    t.datetime "sale_starts_at"
+    t.datetime "sale_ends_at"
+    t.integer "sale_step_percentage", default: 0, null: false
+    t.integer "sale_min_percentage", default: 0, null: false
+    t.string "sale_name"
     t.index ["created_by_user_id"], name: "index_shop_items_on_created_by_user_id"
     t.index ["default_assigned_user_id"], name: "index_shop_items_on_default_assigned_user_id"
     t.index ["mission_prize_only"], name: "index_shop_items_on_mission_prize_only"
@@ -1795,12 +1795,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
   end
 
   create_table "user_preferences", force: :cascade do |t|
-    t.boolean "countdown_enabled", default: true, null: false
     t.datetime "created_at", null: false
-    t.boolean "disintegration_effects_enabled", default: true, null: false
     t.boolean "leaderboard_optin", default: false, null: false
     t.boolean "particle_effects_enabled", default: true, null: false
-    t.boolean "platform_ads_enabled", default: true, null: false
     t.boolean "search_engine_indexing_off", default: false, null: false
     t.boolean "send_notifications_for_followed_projects", default: true, null: false
     t.boolean "send_notifications_for_followed_users", default: true, null: false
@@ -1812,6 +1809,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.jsonb "ysws_shortcuts", default: {}, null: false
+    t.boolean "disintegration_effects_enabled", default: true, null: false
+    t.boolean "platform_ads_enabled", default: true, null: false
+    t.boolean "countdown_enabled", default: true, null: false
     t.index ["leaderboard_optin"], name: "index_user_preferences_on_leaderboard_optin"
     t.index ["user_id"], name: "index_user_preferences_on_user_id", unique: true
   end
@@ -1828,7 +1828,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
 
   create_table "users", force: :cascade do |t|
     t.string "age_attestation"
-    t.date "aged_out_on"
     t.string "api_key"
     t.integer "approx_balance", default: 0, null: false
     t.integer "approx_total_earned", default: 0, null: false
@@ -1836,9 +1835,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.datetime "banned_at"
     t.text "banned_reason"
     t.text "bio"
-    t.decimal "certificate_credit_hours", precision: 12, scale: 2, default: "0.0", null: false
-    t.integer "certificate_credit_projects", default: 0, null: false
-    t.boolean "certificate_eligibility_override", default: false, null: false
     t.datetime "created_at", null: false
     t.integer "current_streak", default: 0, null: false
     t.string "display_name"
@@ -1886,6 +1882,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
     t.integer "vote_balance", default: 0, null: false
     t.integer "votes_count"
     t.boolean "ysws_eligible", default: false, null: false
+    t.date "aged_out_on"
+    t.boolean "certificate_eligibility_override", default: false, null: false
+    t.decimal "certificate_credit_hours", precision: 12, scale: 2, default: "0.0", null: false
+    t.integer "certificate_credit_projects", default: 0, null: false
     t.index "lower((display_name)::text)", name: "index_users_on_lower_display_name_unique", unique: true, where: "((display_name IS NOT NULL) AND ((display_name)::text <> ''::text))"
     t.index "lower((email)::text)", name: "index_users_on_lower_email_unique", unique: true, where: "((email IS NOT NULL) AND ((email)::text <> ''::text))"
     t.index ["api_key"], name: "index_users_on_api_key", unique: true
@@ -2190,7 +2190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204119) do
   add_foreign_key "shop_item_sources", "shop_items"
   add_foreign_key "shop_item_sources", "shop_sources"
   add_foreign_key "shop_items", "users"
-  add_foreign_key "shop_items", "users", column: "created_by_user_id", on_delete: :nullify
+  add_foreign_key "shop_items", "users", column: "created_by_user_id", on_delete: :nullify, validate: false
   add_foreign_key "shop_items", "users", column: "default_assigned_user_id", on_delete: :nullify
   add_foreign_key "shop_order_modifier_selections", "shop_item_modifiers"
   add_foreign_key "shop_order_modifier_selections", "shop_orders"
