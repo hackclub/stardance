@@ -44,7 +44,7 @@ components:
           description: Set once the owner moved this hardware project to Fabricate (fabricate.hackclub.com), which imports it for the owner.
           properties:
             moved_at: { type: string, format: date-time }
-            stage: { type: string, enum: [design, build] }
+            stage: { type: string, enum: [design, build], description: "build once Stardance funded the project, even if it's back in design" }
             payable_devlogs:
               type: array
               description: For a build, the devlog time Fabricate pays for. Empty for a design.

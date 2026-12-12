@@ -546,13 +546,18 @@ class Project < ApplicationRecord
   end
 
   # A hardware project can move to Fabricate while nothing about it is waiting
-  # on, or blocked by, a Stardance reviewer, and Stardance has never shipped it
-  # or funded its design (an undone review can put either back in design).
-  # On a mission, only a hardware one: a software mission's prizes don't move.
+  # on a Stardance reviewer, it isn't blocked from shipping, and Stardance has
+  # never shipped it. A permanent rejection doesn't stop it, but a nomination
+  # still waiting on a second reviewer does.
   def transferable_to_fabricate?
-    hardware? && !fabricate_transfer && !ship_blocked? && !hardware_review_blocked? &&
-      !hardware_review_pending? && review_awaiting_queue_answer.nil? &&
-      !(design_stage? && received_grant?) && !shipped_at_least_once? && current_mission&.hardware? != false
+    hardware? && !fabricate_transfer && !ship_blocked? && !permanent_rejection_nominations.pending.exists? &&
+      !hardware_review_pending? && review_awaiting_queue_answer.nil? && !shipped_at_least_once?
+  end
+
+  # Fabricate takes a project Stardance already funded as a build, even one an
+  # undone review put back in design, so its design can't be funded twice.
+  def moves_to_fabricate_as_build?
+    build_stage? || received_grant?
   end
 
   def permanently_rejected?

@@ -45,7 +45,7 @@ class Project::FabricateTransfer < ApplicationRecord
   # Stardance's ship rules: no design-phase time, nothing before the first
   # approved funding request, and at most MAX_PAYOUT_HOURS_PER_DEVLOG each.
   def payable_build_seconds
-    return {} unless project.build_stage?
+    return {} unless project.moves_to_fabricate_as_build?
 
     scope = project.devlogs.where("post_devlogs.phase IS DISTINCT FROM 'design'")
     funded_at = project.certification_funding_requests.approved.minimum(:created_at)
