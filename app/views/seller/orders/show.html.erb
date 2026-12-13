@@ -18,6 +18,12 @@
         <span class="seller-portal__label">Buyer</span>
         <span><%= o.user.display_name %></span>
       </div>
+      <% if o.user.slack_id.present? %>
+        <div>
+          <span class="seller-portal__label">Slack ID</span>
+          <a href="https://hackclub.slack.com/team/<%= o.user.slack_id %>" target="_blank" rel="noopener"><code><%= o.user.slack_id %></code></a>
+        </div>
+      <% end %>
       <div>
         <span class="seller-portal__label">Item</span>
         <span><%= o.shop_item.name %></span>
