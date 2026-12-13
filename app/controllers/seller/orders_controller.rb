@@ -32,7 +32,7 @@ module Seller
 
       render turbo_stream: turbo_stream.replace(
         "address-content",
-        partial: "admin/shop_orders/address_details",
+        partial: "admin/shop/orders/address_details",
         locals: { address: a, user_email: @order.user.email }
       )
     end
