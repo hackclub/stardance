@@ -44,7 +44,7 @@ components:
           description: Set once the owner moved this hardware project to Fabricate (fabricate.hackclub.com), which imports it for the owner.
           properties:
             moved_at: { type: string, format: date-time }
-            stage: { type: string, enum: [design, build] }
+            stage: { type: string, enum: [design, build], description: "build once Stardance funded the project, even if it's back in design" }
             payable_devlogs:
               type: array
               description: For a build, the devlog time Fabricate pays for. Empty for a design.
@@ -60,6 +60,20 @@ components:
                 slack_id: { type: string }
                 display_name: { type: string }
                 bio: { type: string, nullable: true }
+            funding_history:
+              type: array
+              description: The project's Stardance funding reviews, oldest first. Permanent rejections are only included for review staff and helpers.
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  status: { type: string, enum: [pending, approved, returned, permanently_rejected] }
+                  complexity_tier: { type: integer }
+                  requested_amount_cents: { type: integer }
+                  approved_amount_cents: { type: integer, nullable: true }
+                  feedback: { type: string, nullable: true, description: What the reviewer told the builder }
+                  created_at: { type: string, format: date-time }
+                  decided_at: { type: string, format: date-time, nullable: true }
     Comment:
       type: object
       properties:

@@ -41,11 +41,19 @@ class Project::FabricateTransfer < ApplicationRecord
   # Fabricate imports the project on the first visit and redirects to it after.
   def fabricate_url = "#{BASE_URL}/imports/stardance/#{project_id}"
 
+  # The Stardance funding reviews Fabricate shows its reviewers, oldest first.
+  # Like the project page, permanent rejections only go to review staff and
+  # helpers.
+  def funding_history_for(viewer)
+    requests = project.timeline_funding_requests.reorder(:created_at)
+    viewer.can_review? || viewer.helper? ? requests : requests.where.not(status: :permanently_rejected)
+  end
+
   # A moved build's devlog time Fabricate pays for, as devlog id => seconds, by
   # Stardance's ship rules: no design-phase time, nothing before the first
   # approved funding request, and at most MAX_PAYOUT_HOURS_PER_DEVLOG each.
   def payable_build_seconds
-    return {} unless project.build_stage?
+    return {} unless project.moves_to_fabricate_as_build?
 
     scope = project.devlogs.where("post_devlogs.phase IS DISTINCT FROM 'design'")
     funded_at = project.certification_funding_requests.approved.minimum(:created_at)
