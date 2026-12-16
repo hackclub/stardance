@@ -10,8 +10,8 @@
 
 require_relative "../config/environment"
 
-DEADLINE = Time.utc(2026, 12, 6, 23, 59)
-DEADLINE_LABEL = "Sunday 23:59 UTC (Dec 6)"
+DEADLINE = Time.utc(2026, 12, 20, 23, 59)
+DEADLINE_LABEL = "Sunday 23:59 UTC (Dec 20)"
 BLOCKS_PATH = "notifications/payouts/vote_deficit_lapse_warning"
 
 send_messages = ARGV.include?("--send")
