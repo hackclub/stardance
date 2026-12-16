@@ -43,7 +43,7 @@
         <canvas data-mega-dash-chart-target="volume"></canvas>
       </figure>
       <figure class="mega-dash__chart">
-        <figcaption>Time from voting open to 12 votes</figcaption>
+        <figcaption>Time from voting open to <%= Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT %> votes</figcaption>
         <canvas data-mega-dash-chart-target="latency"></canvas>
       </figure>
       <figure class="mega-dash__chart">

@@ -50,7 +50,7 @@ class Post::ShipEvent < ApplicationRecord
   include Ledgerable
   include Post::ShipEvent::Payouts
 
-  VOTES_REQUIRED_FOR_PAYOUT = 12
+  VOTES_REQUIRED_FOR_PAYOUT = 10
   VOTES_TO_LEAVE_POOL = VOTES_REQUIRED_FOR_PAYOUT
   VOTE_COST_PER_SHIP = 18
   MAX_PAYOUT_HOURS_PER_DEVLOG = 10
