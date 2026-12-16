@@ -39,8 +39,13 @@
               <%= @banked_votes %> / <%= Vote::MAX_BANKED_VOTES %>
             <% end %>
           </span>
-          <%= link_to my_ratings_path, class: "vote-page__past-ratings" do %>
+          <%= link_to my_ratings_path, class: "vote-page__info-link" do %>
             Past ratings →
+          <% end %>
+          <% if @unlimited_voting %>
+            <%= link_to votes_leaderboard_path, class: "vote-page__info-link" do %>
+              Leaderboard →
+            <% end %>
           <% end %>
         </div>
       </div>

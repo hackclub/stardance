@@ -98,11 +98,11 @@ class Vote < ApplicationRecord
   after_create_commit :enqueue_auto_discard
   after_create_commit :cache_reason_embedding_later
 
-  scope :payout_countable, -> {
-    where(discarded: false)
-      .where.not(auto_discard_checked_at: nil)
-      .where.not(id: Vote::Event.accepted_vote_flags.select(:vote_id))
+  # Votes still standing: not discarded and no accepted flag (see #discarded?).
+  scope :undiscarded, -> {
+    where(discarded: false).where.not(id: Vote::Event.accepted_vote_flags.select(:vote_id))
   }
+  scope :payout_countable, -> { undiscarded.where.not(auto_discard_checked_at: nil) }
 
   validates :reason, presence: true
   validate :reason_minimum_words

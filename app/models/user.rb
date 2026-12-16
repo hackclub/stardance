@@ -239,6 +239,11 @@ class User < ApplicationRecord
   scope :on_leaderboard, -> {
     discoverable.joins(:preference).where(user_preferences: { leaderboard_optin: true })
   }
+  # Everyone with #unlimited_voting?, in one query.
+  scope :unlimited_voters, -> {
+    granted_ids = Flipper[:unlimited_voting].actors_value.filter_map { |actor| actor.delete_prefix("User;") if actor.start_with?("User;") }
+    where(id: granted_ids).or(where(slack_id: Vote::VoterChannel.member_ids))
+  }
   scope :ambassador_referrals, -> {
     where(arel_table[:ref].lower.matches("#{Rsvp::AMBASSADOR_REFERRAL_PREFIX}%"))
   }

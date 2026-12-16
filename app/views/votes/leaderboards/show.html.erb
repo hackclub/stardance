@@ -1,0 +1,36 @@
+<% content_for :title, "Voter Leaderboard" %>
+<%= content_for :stylesheets do %>
+  <%= stylesheet_link_tag "leaderboard", "data-turbo-track": "reload" %>
+<% end %>
+<main class="leaderboard">
+  <header class="leaderboard__hero">
+    <p class="leaderboard__eyebrow">#stardance-voters</p>
+    <h1 class="leaderboard__title">
+      <span class="leaderboard__title-line">Who's rating the most</span>
+      <span class="leaderboard__title-em">projects</span>
+    </h1>
+    <p class="leaderboard__subtitle">
+      Ratings from <%= l @leaderboard.from, format: :long %> to <%= l @leaderboard.to, format: :long %>.
+      Discarded and flagged ratings don't count.
+    </p>
+
+    <%= form_with url: votes_leaderboard_path, method: :get, class: "leaderboard__filter" do |form| %>
+      <%= form.label :from, "From", class: "leaderboard__filter-label" %>
+      <%= form.date_field :from, value: @leaderboard.from, class: "leaderboard__filter-input" %>
+      <%= form.label :to, "To", class: "leaderboard__filter-label" %>
+      <%= form.date_field :to, value: @leaderboard.to, class: "leaderboard__filter-input" %>
+      <%= form.submit "Show", name: nil, class: "leaderboard__filter-submit" %>
+    <% end %>
+  </header>
+
+  <% if @voters.any? %>
+    <%= render "leaderboard/section",
+               title: "Ratings",
+               users: @voters,
+               value_method: :vote_count,
+               member_noun: "voter",
+               score_label: "Ratings" %>
+  <% else %>
+    <p class="leaderboard__empty">No ratings from voters in this range yet.</p>
+  <% end %>
+</main>
