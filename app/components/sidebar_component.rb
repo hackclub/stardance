@@ -61,6 +61,13 @@ class SidebarComponent < ViewComponent::Base
       }
 
       items << {
+        slug: "wrapped",
+        label: "wrapped",
+        path: helpers.wrapped_path,
+        icon: "trophy"
+      }
+
+      items << {
         slug: "admin",
         label: "admin",
         path: helpers.admin_root_path,

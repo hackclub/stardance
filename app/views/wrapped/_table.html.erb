@@ -1,0 +1,21 @@
+<%# locals: (headers:, rows:, empty:, muted_col: nil) %>
+<% if rows.any? %>
+  <div class="wrapped-page__table-wrap">
+    <table class="space-table wrapped-page__table">
+      <thead>
+        <tr><% headers.each do |header| %><th><%= header %></th><% end %></tr>
+      </thead>
+      <tbody>
+        <% rows.each do |row| %>
+          <tr>
+            <% row.each_with_index do |cell, i| %>
+              <%= tag.td(cell, class: ("space-table__muted" if i == muted_col)) %>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
+  <p class="wrapped-page__empty"><%= empty %></p>
+<% end %>

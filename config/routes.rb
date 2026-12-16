@@ -612,6 +612,9 @@ Rails.application.routes.draw do
     resource :feed, only: [ :show ]
   end
 
+  # Your all-time Stardance recap
+  get "wrapped", to: "wrapped#index"
+
   # Leaderboard
   get "leaderboard", to: "leaderboard#index"
 
