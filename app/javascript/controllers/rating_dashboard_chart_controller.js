@@ -21,7 +21,7 @@ export default class extends Controller {
       ]),
       this.line(this.throughputTarget, labels, [
         this.dataset("Entered voting", "entered", lilac),
-        this.dataset("Reached 12 votes", "completed", mint),
+        this.dataset("Reached required votes", "completed", mint),
         this.dataset("Paid", "paid", yellow),
       ]),
       this.line(

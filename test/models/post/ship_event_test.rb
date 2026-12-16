@@ -83,7 +83,7 @@ class Post::ShipEventTest < ActiveSupport::TestCase
     assert_not_empty ship_event.errors[:review_instructions]
   end
 
-  test "a new ship consumes banked votes and leaves twelve ratings due" do
+  test "a new ship consumes banked votes and leaves the rest of its cost due" do
     project = Project.create!(title: "Banked vote project #{SecureRandom.hex(4)}")
     Project::Membership.create!(project: project, user: @owner, role: :owner)
     @owner.update!(vote_balance: Vote::MAX_BANKED_VOTES)
@@ -94,7 +94,7 @@ class Post::ShipEventTest < ActiveSupport::TestCase
       Post.create!(project: project, user: @owner, postable: ship_event)
     end
 
-    assert_equal(-Post::ShipEvent::VOTES_REQUIRED_FOR_PAYOUT, @owner.reload.vote_balance)
+    assert_equal Vote::MAX_BANKED_VOTES - Post::ShipEvent::VOTE_COST_PER_SHIP, @owner.reload.vote_balance
   end
 
   test "refresh_payout_score! stores medians and percentiles" do
