@@ -41,7 +41,7 @@ class My::VotesControllerTest < ActionDispatch::IntegrationTest
 
     get new_rate_path
 
-    assert_select "a.vote-page__past-ratings[href=?]", my_ratings_path
+    assert_select "a.vote-page__info-link[href=?]", my_ratings_path
   ensure
     Flipper.disable(:voting)
   end

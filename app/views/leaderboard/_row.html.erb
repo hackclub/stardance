@@ -1,4 +1,4 @@
-<%# locals: user:, user_counter:, value_method: %>
+<%# locals: user:, user_counter:, value_method:, score_label: nil %>
 <% rank = user_counter + 1 %>
 <% is_current_user = current_user&.id == user.id %>
 <li class="leaderboard-row leaderboard-row--rank-<%= rank %> <%= 'leaderboard-row--current' if is_current_user %>">
@@ -23,9 +23,13 @@
     <span class="leaderboard-row__score-value">
       <%= number_with_delimiter(user.public_send(value_method)) %>
     </span>
-    <span class="leaderboard-row__score-icon" aria-hidden="true">
-      <%= stardust_icon %>
-    </span>
-    <span class="leaderboard-row__score-label">Stardust</span>
+    <% if local_assigns[:score_label] %>
+      <span class="leaderboard-row__score-label"><%= local_assigns[:score_label] %></span>
+    <% else %>
+      <span class="leaderboard-row__score-icon" aria-hidden="true">
+        <%= stardust_icon %>
+      </span>
+      <span class="leaderboard-row__score-label">Stardust</span>
+    <% end %>
   </p>
 </li>

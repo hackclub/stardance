@@ -15,6 +15,11 @@ class VotePolicy < ApplicationPolicy
     record.flaggable_by?(user)
   end
 
+  # Unlimited voters compete on it; vote staff see it to hand out rewards.
+  def leaderboard?
+    user.present? && (user.admin? || user.vote_manager? || user.unlimited_voting?)
+  end
+
   def open?
     Flipper.enabled?(:voting, user)
   end

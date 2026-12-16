@@ -1,13 +1,14 @@
-<%# locals: title:, users:, value_method: %>
+<%# locals: title:, users:, value_method:, member_noun: "stargazer", score_label: nil %>
+<% member_noun = local_assigns.fetch(:member_noun, "stargazer") %>
 
 <section class="leaderboard-section">
   <header class="leaderboard-section__header">
     <h2 class="leaderboard-section__title"><%= title %></h2>
-    <p class="leaderboard-section__meta"><%= pluralize(users.size, "stargazer") %></p>
+    <p class="leaderboard-section__meta"><%= pluralize(users.size, member_noun) %></p>
   </header>
 
   <ol class="leaderboard-section__list">
     <%= render partial: "leaderboard/row", collection: users, as: :user,
-              locals: { value_method: value_method } %>
+              locals: { value_method:, score_label: local_assigns[:score_label] } %>
   </ol>
 </section>
