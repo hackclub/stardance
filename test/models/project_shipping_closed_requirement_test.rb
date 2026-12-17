@@ -7,7 +7,10 @@ class ProjectShippingClosedRequirementTest < ActiveSupport::TestCase
     Rails.application.config.stardance_ships_close_at = @ends_at
   end
 
-  teardown { Rails.application.config.stardance_ships_close_at = nil }
+  teardown do
+    Rails.application.config.stardance_ships_close_at = nil
+    Flipper.disable(:post_close_shipping)
+  end
 
   test "shipping_open requirement passes before noon ET Sunday" do
     travel_to(@ends_at - 1.minute) do
@@ -20,6 +23,18 @@ class ProjectShippingClosedRequirementTest < ActiveSupport::TestCase
       refute requirement[:passed]
       refute @project.shippable?
       assert_equal Project::SHIPPING_CLOSED_MESSAGE, @project.ship_blocker_message
+    end
+  end
+
+  test "shipping_open requirement passes after the deadline when the owner has post-close shipping" do
+    owner = create_user(slack_id: "U_PCS_OWNER", display_name: "pcs_owner")
+    @project.memberships.create!(user: owner, role: :owner)
+    Flipper.enable(:post_close_shipping, owner)
+
+    travel_to(@ends_at + 1.second) do
+      assert requirement[:passed]
+      assert Project.shipping_closed?
+      refute @project.shipping_closed?
     end
   end
 

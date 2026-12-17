@@ -807,7 +807,7 @@
           <% else %>
             <%
               ship_disabled_message =
-                if Project.shipping_closed?
+                if @project.shipping_closed?
                   Project::SHIPPING_CLOSED_MESSAGE
                 elsif (mission_review_message = @project.mission_review_blocker_message)
                   mission_review_message
@@ -1095,7 +1095,7 @@
                link_blocker: recert_link_blocker, visible_blocker: recert_visible_blocker %>
   <% end %>
 
-  <% if is_member && params[:ship].present? && !Project.shipping_closed? %>
+  <% if is_member && params[:ship].present? && !@project.shipping_closed? %>
     <% if ship_modal_id %>
       <div hidden data-controller="open-dialog" data-open-dialog-id-value="<%= ship_modal_id %>" data-open-dialog-param-value="ship"></div>
     <% else %>
