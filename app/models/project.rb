@@ -790,6 +790,12 @@ class Project < ApplicationRecord
     close_at.present? && at >= close_at
   end
 
+  # Escape hatch for an owner who must still ship after the deadline. Enabled
+  # per owner via the :post_close_shipping flag from the admin user page.
+  def shipping_closed?
+    Project.shipping_closed? && !Flipper.enabled?(:post_close_shipping, memberships.owner.first&.user)
+  end
+
   RECERTIFICATION_DISABLED_MESSAGE = "Stardance has ended, so re-certification is closed.".freeze
   RECERTIFICATION_LIMIT_MESSAGE = "This project has already used its one re-certification.".freeze
   FUNDING_DISABLED_MESSAGE = "Stardance has ended, so funding submissions are closed.".freeze
@@ -825,7 +831,7 @@ class Project < ApplicationRecord
         label: "Ship before Stardance ends",
         fail_label: SHIPPING_CLOSED_MESSAGE,
         tooltip: "Ships close at noon ET on Sunday, November 1st. Only time coded before midnight ET on October 31st counts.",
-        passed: !Project.shipping_closed?
+        passed: !shipping_closed?
       },
       {
         key: :not_ship_blocked,

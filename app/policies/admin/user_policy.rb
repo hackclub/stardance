@@ -78,6 +78,10 @@ class Admin::UserPolicy < ApplicationPolicy
     user&.admin?
   end
 
+  def allow_post_close_shipping?
+    user&.admin?
+  end
+
   # Narrower than the other fraud actions on purpose: this decides whether
   # someone gets paid, so it sits with approving payout runs rather than with
   # working the queue.
