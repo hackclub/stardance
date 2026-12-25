@@ -43,6 +43,7 @@ Rails.application.config.after_initialize do
         no_shigimi_eyes
         ysws_review_flow
         virality_bonus
+        virality_submissions
         ysws_review_shortcuts
         bukux2
         mihimode

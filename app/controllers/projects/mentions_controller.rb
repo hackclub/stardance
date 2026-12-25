@@ -1,6 +1,7 @@
 class Projects::MentionsController < ApplicationController
   before_action :set_project
   before_action :require_feature_flag
+  before_action :require_submissions_open, only: %i[new create]
 
   def index
     authorize @project, :mentions?
@@ -38,5 +39,11 @@ class Projects::MentionsController < ApplicationController
       return if Flipper.enabled?(:virality_bonus, current_user)
 
       render :coming_soon, status: :ok
+    end
+
+    def require_submissions_open
+      return if Flipper.enabled?(:virality_submissions, current_user)
+
+      redirect_to project_path(@project), alert: "Viral mention submissions are closed."
     end
 end

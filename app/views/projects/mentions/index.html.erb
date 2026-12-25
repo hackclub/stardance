@@ -8,7 +8,9 @@
       Links you've submitted for the virality bonus, and what reviewers decided.
       <%= link_to "How it works", guide_path(:virality_bonus), class: "project-mentions__link" %>
     </p>
-    <%= link_to "Submit a mention", new_project_mention_path(@project), class: "action-btn action-btn--small action-btn--primary" %>
+    <% if Flipper.enabled?(:virality_submissions, current_user) %>
+      <%= link_to "Submit a mention", new_project_mention_path(@project), class: "action-btn action-btn--small action-btn--primary" %>
+    <% end %>
   </header>
 
   <% if @mentions.any? %>
@@ -45,6 +47,6 @@
       <% end %>
     </ol>
   <% else %>
-    <p class="project-mentions__empty">No mentions submitted yet. Got traction on Reddit, Hacker News, GitHub or somewhere else? Submit the link!</p>
+    <p class="project-mentions__empty">No mentions submitted yet.<% if Flipper.enabled?(:virality_submissions, current_user) %> Got traction on Reddit, Hacker News, GitHub or somewhere else? Submit the link!<% end %></p>
   <% end %>
 </main>
