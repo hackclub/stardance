@@ -24,7 +24,7 @@ class Vote::Matchmaker
   end
 
   def next_unpaid_ship_event
-    pick_from(gated_pool) || pick_from(ungated_pool)
+    pick_from(gated_pool) || pick_from(ungated_pool) || skipped_ship_event
   end
 
   def paid_fallback_allowed?
@@ -88,6 +88,17 @@ class Vote::Matchmaker
       candidate_ship_events.voteable
     end
 
+    # Unlimited voters who have been through the whole pool get the unpaid ships
+    # they skipped again, longest-ago skip first.
+    def skipped_ship_event
+      return unless @user.unlimited_voting?
+
+      @user.vote_assignments.skipped
+        .where(ship_event_id: eligible_ship_events.voteable.select(:id))
+        .order(:skipped_at)
+        .first&.ship_event
+    end
+
     def paid_fallback_ship_event
       candidate_ship_events
         .paid_out
@@ -97,6 +108,10 @@ class Vote::Matchmaker
     end
 
     def candidate_ship_events
+      eligible_ship_events.where.not(id: @user.vote_assignments.select(:ship_event_id))
+    end
+
+    def eligible_ship_events
       scope = Post::ShipEvent
         .joins(:project)
         # Hardware is certified by a reviewer against its timelapse, not rated by
@@ -104,7 +119,6 @@ class Vote::Matchmaker
         # either, so hardware builders neither feed nor draw from this pool.
         .where(projects: { hardware_stage: nil })
         .where.not(id: @user.votes.select(:ship_event_id))
-        .where.not(id: @user.vote_assignments.select(:ship_event_id))
         .where.not(posts: { project_id: @user.projects.select(:id) })
         .where.not(posts: { project_id: @user.project_skips.select(:project_id) })
         .where.not(posts: { project_id: @user.reports.select(:project_id) })

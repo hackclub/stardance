@@ -1,13 +1,13 @@
 <%
   rating_closed = local_assigns.fetch(:rating_closed, false)
-  title = rating_closed ? "Rating isn't open yet!" : "Err. Err. Something's wrong!?"
+  title = rating_closed ? "Rating isn't open yet!" : "You're all caught up!"
   subtitle = rating_closed ? "Rating will open soon." : nil
   body = if rating_closed && current_user
     "For now, you can still work on and ship your project. We'll send an announcement once it's open!"
   elsif rating_closed
     "Sign up for Stardance to build and ship your own projects, then rate what others have made!"
   else
-    "No projects ready to vote on right now. This is either a really good or bad thing. Nothing in between"
+    "There are no more projects waiting for your vote right now. Check back soon for new ones!"
   end
   action_label = current_user ? "My projects" : ("Sign up" if rating_closed)
   action_path = current_user ? profile_projects_path(current_user.display_name) : (root_path if rating_closed)
