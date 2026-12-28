@@ -177,6 +177,53 @@ class VotesControllerTest < ActionDispatch::IntegrationTest
       assert Vote::Event.of_type("vote_skipped").where(vote_assignment: assignment).exists?
     end
 
+    test "voter with unlimited voting gets skipped unpaid ships again, longest-ago skip first" do
+      Flipper.enable(:unlimited_voting, @voter)
+      @voter.update!(vote_balance: Vote::MAX_BANKED_VOTES)
+      recent = skip_ship(@target, at: 1.hour.ago)
+      oldest = skip_ship(create_voteable_ship_event, at: 2.days.ago)
+      paid = skip_ship(create_voteable_ship_event, at: 3.days.ago)
+      paid.ship_event.update_columns(payout: 10)
+
+      get new_rate_url
+
+      assert_predicate oldest.reload, :assigned?
+      assert_nil oldest.skipped_at
+      assert_equal 1, oldest.view_count
+      assert_in_delta Time.current, oldest.first_viewed_at, 1.minute
+      assert_predicate recent.reload, :skipped?
+
+      post votes_skip_path, params: { vote_assignment_id: oldest.id }
+      get new_rate_url
+
+      assert_predicate recent.reload, :assigned?
+      assert_predicate paid.reload, :skipped?
+    ensure
+      Flipper.disable(:unlimited_voting, @voter)
+    end
+
+    test "voter with unlimited voting sees new ships before skipped ones" do
+      Flipper.enable(:unlimited_voting, @voter)
+      skipped = skip_ship(create_voteable_ship_event, at: 2.days.ago)
+
+      get new_rate_url
+
+      assert_predicate skipped.reload, :skipped?
+      assert_equal @target, @voter.vote_assignments.assigned.sole.ship_event
+    ensure
+      Flipper.disable(:unlimited_voting, @voter)
+    end
+
+    test "skipped ships stay skipped without unlimited voting" do
+      skipped = skip_ship(@target, at: 2.days.ago)
+
+      get new_rate_url
+
+      assert_response :success
+      assert_predicate skipped.reload, :skipped?
+      assert_includes response.body, "no more projects waiting for your vote"
+    end
+
     test "demo proxy records an open event and redirects to the project url" do
       get new_rate_url
       assignment = current_assignment
@@ -281,6 +328,11 @@ class VotesControllerTest < ActionDispatch::IntegrationTest
         end
         ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &block)
         counts
+      end
+
+      def skip_ship(ship_event, at:)
+        Vote::Assignment.create!(user: @voter, ship_event: ship_event, status: :skipped, skipped_at: at,
+                                 first_viewed_at: at, last_viewed_at: at, view_count: 3)
       end
 
       def current_assignment

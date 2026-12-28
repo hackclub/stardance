@@ -139,10 +139,18 @@ class Vote::Assignment < ApplicationRecord
   private
     def self.assign_new_to(user, matchmaker)
       if ship_event = matchmaker.next_ship_event
-        assignment = create!(user: user, ship_event: ship_event)
+        assignment = open_for(user, ship_event)
         VoteTelemetry.record("vote_assignment_assigned", user: user, assignment: assignment)
         assignment
       end
+    end
+
+    # A user has one assignment per ship, so a skipped ship that comes around
+    # again reopens its old assignment with fresh view tracking.
+    def self.open_for(user, ship_event)
+      assignment = find_or_initialize_by(user: user, ship_event: ship_event)
+      assignment.update!(status: :assigned, skipped_at: nil, first_viewed_at: nil, last_viewed_at: nil, view_count: 0)
+      assignment
     end
 
     def replace_with(replacement_ship_event)
@@ -152,7 +160,7 @@ class Vote::Assignment < ApplicationRecord
                              properties: { reason: "replaced" })
 
         if replacement_ship_event
-          replacement = self.class.create!(user: user, ship_event: replacement_ship_event)
+          replacement = self.class.open_for(user, replacement_ship_event)
           VoteTelemetry.record("vote_assignment_replaced", user: user, assignment: replacement,
                                properties: { replaced_assignment_id: id })
           replacement
