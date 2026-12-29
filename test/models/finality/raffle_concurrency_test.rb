@@ -71,7 +71,7 @@ class Finality::RaffleConcurrencyTest < ActiveSupport::TestCase
 
   test "simultaneous prize order requests create one order per winner" do
     item = shop_items(:one)
-    item.update!(name: "Concurrent prize", description: "Prize", type: "ShopItem::SpecialFulfillmentItem", ticket_cost: 500, enabled: true)
+    item.update!(name: "Concurrent prize", description: "Prize", type: "ShopItem::SpecialFulfillmentItem", ticket_cost: 500, enabled: true, limited: true, stock: 2)
     @people.each { |person| person.identities.create!(provider: "hack_club", uid: "prize-#{person.id}", access_token: "test-#{person.id}") }
     draw = Finality::RaffleDraw.freeze_pool!(actor: @admin)
     draw.roll!(prize_key: "vip", actor: @admin)
@@ -83,6 +83,7 @@ class Finality::RaffleConcurrencyTest < ActiveSupport::TestCase
     assert_equal 2, ShopOrder.where(user: @people).count
     assert_equal 2, draw.selections.where.not(shop_order_id: nil).count
     assert_equal 2, draw.selections.distinct.count(:shop_order_id)
+    assert_equal 0, item.reload.remaining_finality_stock
   end
 
   private

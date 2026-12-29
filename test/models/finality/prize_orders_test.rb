@@ -71,6 +71,46 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
     end
   end
 
+  test "visitor ticket winners can receive one prize after buying the item" do
+    @draw.selections.destroy_all
+    @draw.roll!(prize_key: "kennedy", actor: @admin)
+    previous_order = create_ordinary_order(user: @people.first, quantity: 1, state: "fulfilled")
+    @item.update!(one_per_person_ever: true)
+
+    assert_difference "ShopOrder.count", 4 do
+      with_addresses { assert_equal 4, create_orders(prize_key: "kennedy") }
+    end
+    selection = @draw.selections.find_by!(user: @people.first)
+    assert_not_equal previous_order.id, selection.shop_order_id
+    assert_equal 1, selection.shop_order.quantity
+    assert_equal 0, selection.shop_order.frozen_item_price
+    assert selection.shop_order.awaiting_periodical_fulfillment?
+    assert_equal @admin.id.to_s, selection.shop_order.versions.find_by!(event: "create_finality_prize_order").whodunnit
+    assert_no_difference "ShopOrder.count" do
+      with_addresses { assert_equal 0, create_orders(prize_key: "kennedy") }
+    end
+
+    ordinary_order = @people.first.shop_orders.new(shop_item: @item, quantity: 1, frozen_item_price: 0, frozen_address: @address)
+    assert_not ordinary_order.valid?
+    assert_includes ordinary_order.errors.full_messages, "You can only order #{@item.name} once per person."
+
+    oversized_prize = @people.first.shop_orders.new(shop_item: @item, quantity: 2, frozen_address: @address,
+                                                  redeeming_finality_selection: selection)
+    assert_not oversized_prize.valid?
+    assert_includes oversized_prize.errors[:quantity], "can only be 1 for #{@item.name} (once per person item)."
+  end
+
+  test "other raffle prizes still enforce the prior-purchase limit" do
+    create_ordinary_order(user: @people.first, quantity: 1, state: "fulfilled")
+    @item.update!(one_per_person_ever: true)
+
+    assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "Notification.count" ] do
+      with_addresses do
+        assert_match(/once per person/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
+      end
+    end
+  end
+
   test "missing address rolls back the whole batch including audit records" do
     addresses = ->(token) { { "addresses" => token == "fake-token-U_PRIZE_ORDER_1" ? [] : [ @address ] } }
     assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "LedgerEntry.count", "Notification.count" ] do
@@ -82,11 +122,68 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
     assert @draw.selections.all? { |selection| selection.shop_order_id.nil? }
   end
 
+  test "a batch can use exactly all remaining stock without double counting its orders" do
+    @item.update!(limited: true, stock: 2)
+
+    with_addresses { assert_equal 2, create_orders }
+
+    assert_equal 0, @item.reload.remaining_stock
+    assert_equal 2, @draw.selections.where(prize_key: "vip").where.not(shop_order_id: nil).count
+  end
+
+  test "historical shop fulfillments do not consume Finality stock or change normal checkout accounting" do
+    create_ordinary_order(quantity: 2, state: "fulfilled")
+    @item.update!(limited: true, stock: 2)
+    assert_equal 0, @item.remaining_stock
+    assert_equal 2, @item.remaining_finality_stock
+
+    ordinary_order = @admin.shop_orders.new(shop_item: @item, quantity: 1, frozen_item_price: 0, frozen_address: @address)
+    assert_not ordinary_order.valid?
+    assert_includes ordinary_order.errors.full_messages, "#{@item.name} is out of stock."
+
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 2, @item.reload.stock
+    assert_equal 0, @item.remaining_finality_stock
+    assert_equal(-2, @item.remaining_stock)
+    with_addresses { assert_equal 0, create_orders }
+
+    assert_no_difference "ShopOrder.count" do
+      with_addresses do
+        assert_match(/0 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders(prize_key: "artemis") }.message)
+      end
+    end
+  end
+
+  test "outstanding ordinary orders reserve Finality stock until refunded" do
+    order = create_ordinary_order(quantity: 2, state: "on_hold")
+    @item.update!(limited: true, stock: 3)
+
+    assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "Notification.count" ] do
+      HCAService.stub(:identity!, ->(*) { flunk "Stock preflight should run before fetching addresses" }) do
+        assert_match(/1 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
+      end
+    end
+
+    order.take_off_hold!
+    order.refund!
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 1, @item.reload.remaining_finality_stock
+  end
+
+  test "refunded raffle prizes release stock for another prize group" do
+    @item.update!(limited: true, stock: 2)
+    with_addresses { assert_equal 2, create_orders }
+    @draw.selections.where(prize_key: "vip").each { |selection| selection.shop_order.refund! }
+
+    with_addresses { assert_equal 2, create_orders(prize_key: "artemis") }
+    assert_equal 0, @item.reload.remaining_finality_stock
+  end
+
   test "stock and regional restrictions remain enforced with atomic batches" do
     @item.update!(limited: true, stock: 1)
     assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count" ] do
       with_addresses do
-        assert_match(/out of stock/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
+        assert_match(/1 available; 2 needed/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
       end
     end
     @item.update!(limited: false, blocked_countries: [ "US" ])
@@ -95,6 +192,25 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
         assert_match(/cannot be shipped/, assert_raises(Finality::RaffleDraw::Error) { create_orders }.message)
       end
     end
+  end
+
+  test "fulfilled raffle prizes still consume stock across prize groups" do
+    with_addresses { assert_equal 2, create_orders(prize_key: "artemis") }
+    @draw.selections.where(prize_key: "artemis").each { |selection| selection.shop_order.mark_fulfilled! }
+    @item.update!(limited: true, stock: 2)
+
+    assert_no_difference [ "ShopOrder.count", "PaperTrail::Version.count", "Notification.count" ] do
+      HCAService.stub(:identity!, ->(*) { flunk "Stock preflight should run before fetching addresses" }) do
+        error = assert_raises(Finality::RaffleDraw::Error) { create_orders }
+        assert_match(/0 available; 2 needed/, error.message)
+        assert_match(/Finality stock is 2, with 2 allocated/, error.message)
+        assert_includes error.message, "shop item ##{@item.id}"
+      end
+    end
+
+    @item.update!(stock: 4)
+    with_addresses { assert_equal 2, create_orders }
+    assert_equal 0, @item.reload.remaining_stock
   end
 
   test "orders require an admin frozen pool valid prize and enabled item" do
@@ -128,6 +244,12 @@ class Finality::PrizeOrdersTest < ActiveSupport::TestCase
   end
 
   private
+
+  def create_ordinary_order(quantity:, state:, user: @admin)
+    user.update!(has_gotten_free_stickers: true)
+    user.shop_orders.create!(shop_item: @item, quantity: quantity, aasm_state: state,
+                            frozen_item_price: 0, frozen_address: @address)
+  end
 
   def create_orders(**overrides)
     @draw.create_prize_orders!(**{ prize_key: "vip", shop_item_id: @item.id, actor: @admin }.merge(overrides))
