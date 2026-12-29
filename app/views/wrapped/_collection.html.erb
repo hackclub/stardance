@@ -1,0 +1,13 @@
+<%# locals: (items:, empty: nil) %>
+<% if items.any? %>
+  <ul class="wrapped-page__collection-list">
+    <% items.each do |main, note| %>
+      <li class="wrapped-page__collection-item">
+        <%= main %>
+        <% if note %><span class="wrapped-page__collection-note"><%= note %></span><% end %>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="wrapped-page__empty"><%= empty %></p>
+<% end %>
